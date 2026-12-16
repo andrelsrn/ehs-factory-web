@@ -1,8 +1,21 @@
 @import "tailwindcss";
 
-body {
-  margin: 0;
-  background: #f1f5f9;
-  color: #0f172a;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-graphite: #090d16;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: #f1f5f9; /* slate-100 */
+    color: #0f172a; /* slate-900 */
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Números alinhados em tabelas, KPIs e protocolos */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }

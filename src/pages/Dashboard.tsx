@@ -1,58 +1,94 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
+import type { ComponentType } from 'react'
+import {
+  Activity,
+  AlertTriangle,
+  CalendarX,
+  Gauge,
+  Lightbulb,
+  Skull,
+  Users,
+} from 'lucide-react'
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
-  Legend,
 } from 'recharts'
 import { getDashboard, getErrorMessage } from '../services/api'
 import type { DashboardResponse } from '../services/api'
 import { formatarValor, paraGrafico, rotuloKpi } from '../utils/dashboard'
 import type { PontoGrafico } from '../utils/dashboard'
+import { Card, CardHeader } from '../components/ui/Card'
+import { IconBox } from '../components/ui/IconBox'
+import type { CorIcone } from '../components/ui/IconBox'
+import { Skeleton } from '../components/ui/Skeleton'
+import { ChartTooltip, PALETA_GRAFICOS } from '../components/ui/ChartTooltip'
 
-const CORES = ['#059669', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b']
-
-function Painel({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="rounded-xl bg-white p-5 shadow-sm">
-      <h2 className="mb-4 font-semibold text-slate-700">{titulo}</h2>
-      <div className="h-72">{children}</div>
-    </section>
-  )
+interface EstiloKpi {
+  icon: ComponentType<{ className?: string }>
+  cor: CorIcone
 }
+
+/** Escolhe ícone/cor semântica pelo nome do KPI. */
+function estiloKpi(chave: string): EstiloKpi {
+  const c = chave.toLowerCase()
+  if (c.includes('fatal')) return { icon: Skull, cor: 'red' }
+  if (c.includes('afast') || c.includes('dias')) return { icon: CalendarX, cor: 'amber' }
+  if (c.includes('kaizen')) return { icon: Lightbulb, cor: 'emerald' }
+  if (c.includes('colab')) return { icon: Users, cor: 'sky' }
+  if (c.includes('taxa')) return { icon: Gauge, cor: 'slate' }
+  if (c.includes('acidente')) return { icon: AlertTriangle, cor: 'amber' }
+  return { icon: Activity, cor: 'emerald' }
+}
+
+const EIXO = { fontSize: 12, fill: '#64748b' }
 
 function SemDados() {
   return <p className="flex h-full items-center justify-center text-sm text-slate-400">Sem dados no período.</p>
+}
+
+function Painel({ titulo, subtitulo, carregando, children, className = '' }: {
+  titulo: string
+  subtitulo?: string
+  carregando: boolean
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <Card className={`p-5 ${className}`}>
+      <CardHeader titulo={titulo} subtitulo={subtitulo} />
+      <div className="h-72">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
+    </Card>
+  )
 }
 
 function GraficoBarras({ dados, horizontal = false }: { dados: PontoGrafico[]; horizontal?: boolean }) {
   if (dados.length === 0) return <SemDados />
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={dados} layout={horizontal ? 'vertical' : 'horizontal'} margin={{ left: horizontal ? 40 : 0 }}>
-        <CartesianGrid strokeDasharray="3 3" />
+      <BarChart data={dados} layout={horizontal ? 'vertical' : 'horizontal'}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={horizontal} horizontal={!horizontal} />
         {horizontal ? (
           <>
-            <XAxis type="number" allowDecimals={false} />
-            <YAxis type="category" dataKey="nome" width={110} />
+            <XAxis type="number" allowDecimals={false} tick={EIXO} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="nome" width={120} tick={EIXO} axisLine={false} tickLine={false} />
           </>
         ) : (
           <>
-            <XAxis dataKey="nome" />
-            <YAxis allowDecimals={false} />
+            <XAxis dataKey="nome" tick={EIXO} axisLine={false} tickLine={false} />
+            <YAxis allowDecimals={false} tick={EIXO} axisLine={false} tickLine={false} />
           </>
         )}
-        <Tooltip />
-        <Bar dataKey="total" name="Acidentes" fill="#059669" radius={4} />
+        <Tooltip content={ChartTooltip} cursor={{ fill: 'rgba(15,23,42,0.05)' }} />
+        <Bar dataKey="total" name="Acidentes" fill={PALETA_GRAFICOS[0]} radius={6} maxBarSize={36} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -89,11 +125,17 @@ export default function Dashboard() {
   }
 
   const kpis = dados ? Object.entries(dados.kpisGerais ?? {}) : []
+  const pontosTempoCasa = paraGrafico(dados?.acidentesPorTempoCasa ?? [])
+  const inputCls =
+    'mt-1 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums shadow-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-500">Indicadores de segurança e saúde ocupacional</p>
+        </div>
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
@@ -101,96 +143,92 @@ export default function Dashboard() {
             void carregar(dataInicio, dataFim)
           }}
         >
-          <label className="text-sm text-slate-600">
+          <label className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Data início
-            <input
-              type="date"
-              value={dataInicio}
-              max={dataFim || undefined}
-              onChange={(e) => setDataInicio(e.target.value)}
-              className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2"
-            />
+            <input type="date" value={dataInicio} max={dataFim || undefined}
+              onChange={(e) => setDataInicio(e.target.value)} className={inputCls} />
           </label>
-          <label className="text-sm text-slate-600">
+          <label className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Data fim
-            <input
-              type="date"
-              value={dataFim}
-              min={dataInicio || undefined}
-              onChange={(e) => setDataFim(e.target.value)}
-              className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2"
-            />
+            <input type="date" value={dataFim} min={dataInicio || undefined}
+              onChange={(e) => setDataFim(e.target.value)} className={inputCls} />
           </label>
-          <button type="submit" className="rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700">
+          <button type="submit"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800">
             Filtrar
           </button>
-          <button
-            type="button"
-            onClick={limpar}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-700 hover:bg-slate-50"
-          >
+          <button type="button" onClick={limpar}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50">
             Limpar
           </button>
         </form>
       </div>
 
       {erro && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+        <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm font-medium text-red-700">
           {erro}
         </div>
       )}
 
-      {carregando && (
-        <div className="flex items-center gap-2 text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Carregando indicadores...
-        </div>
-      )}
-
-      {dados && !carregando && (
-        <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {kpis.length === 0 && <p className="text-sm text-slate-400">Nenhum indicador retornado.</p>}
-            {kpis.map(([chave, valor]) => (
-              <div key={chave} className="rounded-xl bg-white p-5 shadow-sm border-l-4 border-emerald-500">
-                <p className="text-sm text-slate-500">{rotuloKpi(chave)}</p>
-                <p className="mt-1 text-3xl font-bold">{formatarValor(valor)}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {carregando &&
+          Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} className="flex items-center gap-4 p-5">
+              <Skeleton className="h-10 w-10 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-7 w-16" />
               </div>
-            ))}
-          </div>
+            </Card>
+          ))}
+        {!carregando && !erro && kpis.length === 0 && (
+          <p className="text-sm text-slate-400">Nenhum indicador retornado.</p>
+        )}
+        {!carregando &&
+          kpis.map(([chave, valor]) => {
+            const { icon, cor } = estiloKpi(chave)
+            return (
+              <Card key={chave}
+                className="group flex items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+                <IconBox icon={icon} cor={cor} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500">{rotuloKpi(chave)}</p>
+                  <p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{formatarValor(valor)}</p>
+                </div>
+              </Card>
+            )
+          })}
+      </div>
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <Painel titulo="Acidentes por Setor">
-              <GraficoBarras dados={paraGrafico(dados.acidentesPorSetor ?? [])} />
-            </Painel>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Painel titulo="Acidentes por Setor" subtitulo="Total de ocorrências por área" carregando={carregando}>
+          <GraficoBarras dados={paraGrafico(dados?.acidentesPorSetor ?? [])} />
+        </Painel>
 
-            <Painel titulo="Distribuição por Tempo de Casa até o Acidente">
-              {(() => {
-                const pontos = paraGrafico(dados.acidentesPorTempoCasa ?? [])
-                if (pontos.length === 0) return <SemDados />
-                return (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={pontos} dataKey="total" nameKey="nome" outerRadius={95} label>
-                        {pontos.map((p, i) => (
-                          <Cell key={p.nome} fill={CORES[i % CORES.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                )
-              })()}
-            </Painel>
+        <Painel titulo="Distribuição por Tempo de Casa até o Acidente" subtitulo="Faixas de tempo de empresa" carregando={carregando}>
+          {pontosTempoCasa.length === 0 ? (
+            <SemDados />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pontosTempoCasa} dataKey="total" nameKey="nome" innerRadius={55} outerRadius={95}
+                  paddingAngle={2} stroke="#fff" strokeWidth={2}>
+                  {pontosTempoCasa.map((p, i) => (
+                    <Cell key={p.nome} fill={PALETA_GRAFICOS[i % PALETA_GRAFICOS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={ChartTooltip} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </Painel>
 
-            <div className="xl:col-span-2">
-              <Painel titulo="Partes do Corpo Mais Afetadas">
-                <GraficoBarras dados={paraGrafico(dados.acidentesPorParteCorpo ?? [])} horizontal />
-              </Painel>
-            </div>
-          </div>
-        </>
-      )}
+        <Painel titulo="Partes do Corpo Mais Afetadas" subtitulo="Ranking de lesões por região anatômica"
+          carregando={carregando} className="xl:col-span-2">
+          <GraficoBarras dados={paraGrafico(dados?.acidentesPorParteCorpo ?? [])} horizontal />
+        </Painel>
+      </div>
     </div>
   )
 }
