@@ -1,0 +1,48 @@
+---
+name: ehs-api-contratos
+description: Contratos REST, DTOs, enums e regras de negócio do backend Spring Boot EHS/SST. Use sempre que criar ou editar services, tipos TypeScript, formulários ou telas que consumam /api/v1.
+---
+
+# Contratos da API EHS (`/api/v1`)
+
+Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com o backend:
+
+## 1. RH (`/setores` e `/colaboradores`)
+- `GET /setores` -> `Array<{ id: string, nome: string, grauRisco: number, ativo: boolean }>`
+- `GET /colaboradores` -> Paginado (`content`: `Array<{ id, matricula, nomeCompleto, dataAdmissao, diasDeCasaAtuais, cargo, turno, setorId, nomeSetor, status }>`)
+- `POST /colaboradores` -> `{ matricula, nomeCompleto, cpf (11 dígitos), dataAdmissao (YYYY-MM-DD), cargo, turno, setorId }`
+- Enum `StatusColaborador`: `ACTIVE` | `ON_LEAVE` | `TERMINATED`
+
+## 2. EPIs (`/epis` e `/entregas-epi`)
+- `GET /epis` -> `Array<{ id, nome, numeroCa, validadeCa, vidaUtilDias, quantidadeEstoque, caVencido }>`
+- `POST /epis` -> `{ nome, numeroCa, validadeCa (YYYY-MM-DD), vidaUtilDias, quantidadeEstoque }`
+- `POST /entregas-epi` -> `{ colaboradorId, epiId, quantidade, motivoEntrega, tokenAssinaturaColaborador }`
+- `GET /entregas-epi/vencendo?dias=15` -> Lista entregas próximas da troca.
+- Enum `MotivoEntregaEpi`: `ADMISSION` | `PERIODIC_REPLACEMENT` | `DAMAGE` | `LOSS`
+
+## 3. Acidentes (`/partes-corpo` e `/acidentes`)
+- `GET /partes-corpo` -> `Array<{ id, codigoEsocial, nome, grupoAnatomico }>`
+- `POST /acidentes` -> `{ colaboradorId, setorOcorrenciaId, dataHoraOcorrencia (ISO-8601), tipoAcidente, gravidade, parteCorpoId?, numeroCat?, descricao }`
+- `PATCH /acidentes/{id}/analise-holistica` -> `{ categoriaCausaRaiz, cincoPorques: string[], ishikawa: Record<string, string>, resumoAcoesCorretivas, novoStatus? }`
+- Enums:
+  - `TipoAcidente`: `TYPICAL` | `COMMUTE` | `NEAR_MISS`
+  - `GravidadeAcidente`: `WITHOUT_LEAVE` | `WITH_LEAVE` | `FATAL`
+  - `StatusAcidente`: `UNDER_INVESTIGATION` | `ACTION_PLAN_OPEN` | `CLOSED`
+
+## 4. Kaizens (`/kaizens`)
+- `POST /kaizens` -> `{ titulo, autorId, setorId, categoria, pontuacaoErgonomicaAntes?, urlImagemAntes?, descricaoProblema, solucaoImplementada }`
+- `PATCH /kaizens/{id}/avaliar` -> `{ status, pontuacaoErgonomicaDepois?, urlImagemDepois? }`
+- Enums:
+  - `CategoriaKaizen`: `ERGONOMICS` | `MACHINE_GUARDING` | `CHEMICAL` | `LAYOUT`
+  - `StatusKaizen`: `PENDING_REVIEW` | `APPROVED` | `IMPLEMENTED` | `REJECTED`
+
+## 5. Saúde Ocupacional (`/saude/...`)
+- `GET/POST /saude/equipe-medica` -> `{ nomeCompleto, registroConselho, especialidade }` (`OCCUPATIONAL_MEDICINE` | `ORTHOPEDICS` | `AUDIOLOGY` | `NURSING`)
+- `GET/POST /saude/consultas` -> `{ colaboradorId, medicoId, tipoConsulta, agendadaPara }` (`ASO_ADMISSION` | `ASO_PERIODIC` | `ASO_RETURN` | `ASO_DISMISSAL` | `SPECIALTY_CONSULT`)
+- `PATCH /saude/consultas/{id}/concluir` -> `{ resultadoAso, anotacoesClinicas? }` (`FIT` | `UNFIT` | `FIT_WITH_RESTRICTIONS`)
+- `POST /saude/afastamentos` -> `{ colaboradorId, acidenteId?, dataInicio, dataFim, codigoCid10? }`
+- `GET /saude/afastamentos?visaoMedica=boolean` -> Quando `false`, `codigoCid10` vem como `"RESTRITO_LGPD"`.
+
+## 6. Dashboard (`/dashboard`)
+- `GET /dashboard?dataInicio=YYYY-MM-DD&dataFim=YYYY-MM-DD`
+- Retorno: `{ dataInicioFiltro, dataFimFiltro, kpisGerais, acidentesPorParteCorpo, acidentesPorTempoCasa, acidentesPorSetor }`
