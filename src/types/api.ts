@@ -1,0 +1,189 @@
+// Interfaces espelhando os contratos da API EHS (/api/v1).
+// Enums são uniões de string (tsconfig usa erasableSyntaxOnly).
+
+export interface Page<T> {
+  content: T[]
+  totalElements?: number
+  totalPages?: number
+  number?: number
+  size?: number
+}
+
+/** ProblemDetail (RFC 7807) retornado pelo Spring Boot */
+export interface ProblemDetail {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+}
+
+// ---------- RH ----------
+export type StatusColaborador = 'ACTIVE' | 'ON_LEAVE' | 'TERMINATED'
+
+export interface Setor {
+  id: string
+  nome: string
+  grauRisco: number
+  ativo: boolean
+}
+
+export interface Colaborador {
+  id: string
+  matricula: string
+  nomeCompleto: string
+  dataAdmissao: string
+  diasDeCasaAtuais: number
+  cargo: string
+  turno: string
+  setorId: string
+  nomeSetor: string
+  status: StatusColaborador
+}
+
+export interface ColaboradorRequest {
+  matricula: string
+  nomeCompleto: string
+  cpf: string
+  dataAdmissao: string
+  cargo: string
+  turno: string
+  setorId: string
+}
+
+// ---------- EPIs ----------
+export type MotivoEntregaEpi = 'ADMISSION' | 'PERIODIC_REPLACEMENT' | 'DAMAGE' | 'LOSS'
+
+export interface Epi {
+  id: string
+  nome: string
+  numeroCa: string
+  validadeCa: string
+  vidaUtilDias: number
+  quantidadeEstoque: number
+  caVencido: boolean
+}
+
+export interface EpiRequest {
+  nome: string
+  numeroCa: string
+  validadeCa: string
+  vidaUtilDias: number
+  quantidadeEstoque: number
+}
+
+export interface EntregaEpiRequest {
+  colaboradorId: string
+  epiId: string
+  quantidade: number
+  motivoEntrega: MotivoEntregaEpi
+  tokenAssinaturaColaborador: string
+}
+
+// ---------- Acidentes ----------
+export type TipoAcidente = 'TYPICAL' | 'COMMUTE' | 'NEAR_MISS'
+export type GravidadeAcidente = 'WITHOUT_LEAVE' | 'WITH_LEAVE' | 'FATAL'
+export type StatusAcidente = 'UNDER_INVESTIGATION' | 'ACTION_PLAN_OPEN' | 'CLOSED'
+
+export interface ParteCorpo {
+  id: string
+  codigoEsocial: string
+  nome: string
+  grupoAnatomico: string
+}
+
+export interface AcidenteRequest {
+  colaboradorId: string
+  setorOcorrenciaId: string
+  dataHoraOcorrencia: string
+  tipoAcidente: TipoAcidente
+  gravidade: GravidadeAcidente
+  parteCorpoId?: string
+  numeroCat?: string
+  descricao: string
+}
+
+export interface AnaliseHolisticaRequest {
+  categoriaCausaRaiz: string
+  cincoPorques: string[]
+  ishikawa: Record<string, string>
+  resumoAcoesCorretivas: string
+  novoStatus?: StatusAcidente
+}
+
+// ---------- Kaizens ----------
+export type CategoriaKaizen = 'ERGONOMICS' | 'MACHINE_GUARDING' | 'CHEMICAL' | 'LAYOUT'
+export type StatusKaizen = 'PENDING_REVIEW' | 'APPROVED' | 'IMPLEMENTED' | 'REJECTED'
+
+export interface KaizenRequest {
+  titulo: string
+  autorId: string
+  setorId: string
+  categoria: CategoriaKaizen
+  pontuacaoErgonomicaAntes?: number
+  urlImagemAntes?: string
+  descricaoProblema: string
+  solucaoImplementada: string
+}
+
+export interface KaizenAvaliacaoRequest {
+  status: StatusKaizen
+  pontuacaoErgonomicaDepois?: number
+  urlImagemDepois?: string
+}
+
+// ---------- Saúde Ocupacional ----------
+export type EspecialidadeMedica = 'OCCUPATIONAL_MEDICINE' | 'ORTHOPEDICS' | 'AUDIOLOGY' | 'NURSING'
+export type TipoConsulta =
+  | 'ASO_ADMISSION'
+  | 'ASO_PERIODIC'
+  | 'ASO_RETURN'
+  | 'ASO_DISMISSAL'
+  | 'SPECIALTY_CONSULT'
+export type ResultadoAso = 'FIT' | 'UNFIT' | 'FIT_WITH_RESTRICTIONS'
+
+export interface MembroEquipeMedicaRequest {
+  nomeCompleto: string
+  registroConselho: string
+  especialidade: EspecialidadeMedica
+}
+
+export interface ConsultaRequest {
+  colaboradorId: string
+  medicoId: string
+  tipoConsulta: TipoConsulta
+  agendadaPara: string
+}
+
+export interface ConclusaoConsultaRequest {
+  resultadoAso: ResultadoAso
+  anotacoesClinicas?: string
+}
+
+export interface AfastamentoRequest {
+  colaboradorId: string
+  acidenteId?: string
+  dataInicio: string
+  dataFim: string
+  codigoCid10?: string
+}
+
+// ---------- Dashboard ----------
+// O contrato fornece apenas os nomes dos campos de topo. Os itens internos
+// são tratados de forma tolerante (ver utils/dashboard.ts) até que o DTO exato seja confirmado.
+export type DashboardValor = string | number | boolean | null
+export type DashboardItem = Record<string, DashboardValor>
+
+export interface DashboardResponse {
+  dataInicioFiltro: string | null
+  dataFimFiltro: string | null
+  kpisGerais: Record<string, DashboardValor>
+  acidentesPorParteCorpo: DashboardItem[]
+  acidentesPorTempoCasa: DashboardItem[]
+  acidentesPorSetor: DashboardItem[]
+}
+
+export interface DashboardFiltros {
+  dataInicio?: string
+  dataFim?: string
+}
