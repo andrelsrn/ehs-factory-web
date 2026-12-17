@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import { Activity, AlertTriangle, CalendarX, Gauge, Lightbulb, Skull, Users } from 'lucide-react'
+import type { KpisGerais } from '../services/api'
+import { AlertTriangle, HardHat, Lightbulb, Users } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -15,31 +16,13 @@ import {
 } from 'recharts'
 import { getDashboard, getErrorMessage } from '../services/api'
 import type { DashboardResponse } from '../services/api'
-import { formatarValor, paraGrafico, rotuloKpi } from '../utils/dashboard'
+import { formatarNumero, paraGrafico } from '../utils/dashboard'
 import type { PontoGrafico } from '../utils/dashboard'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
-import type { CorIcone } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ChartTooltip } from '../components/ui/ChartTooltip'
 import { CORES_GRAFICO, useTheme } from '../theme/theme'
-
-interface EstiloKpi {
-  icon: ComponentType<{ className?: string }>
-  cor: CorIcone
-}
-
-/** Escolhe ícone/cor semântica pelo nome do KPI. */
-function estiloKpi(chave: string): EstiloKpi {
-  const c = chave.toLowerCase()
-  if (c.includes('fatal')) return { icon: Skull, cor: 'red' }
-  if (c.includes('afast') || c.includes('dias')) return { icon: CalendarX, cor: 'amber' }
-  if (c.includes('kaizen')) return { icon: Lightbulb, cor: 'emerald' }
-  if (c.includes('colab')) return { icon: Users, cor: 'sky' }
-  if (c.includes('taxa')) return { icon: Gauge, cor: 'slate' }
-  if (c.includes('acidente')) return { icon: AlertTriangle, cor: 'amber' }
-  return { icon: Activity, cor: 'emerald' }
-}
 
 function saudacao(): string {
   const h = new Date().getHours()
@@ -65,33 +48,94 @@ function Painel({ titulo, subtitulo, carregando, children, className = '' }: {
   )
 }
 
-function GraficoBarras({ dados, cor, horizontal = false }: { dados: PontoGrafico[]; cor: string; horizontal?: boolean }) {
+interface GraficoBarrasProps {
+  dados: PontoGrafico[]
+  cor: string
+  horizontal?: boolean
+  barSize: number
+  maxBarSize?: number
+}
+
+function GraficoBarras({ dados, cor, horizontal = false, barSize, maxBarSize }: GraficoBarrasProps) {
   const { tema } = useTheme()
   const c = CORES_GRAFICO[tema]
   const eixo = { fontSize: 12, fill: c.eixo }
   if (dados.length === 0) return <SemDados />
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={dados} layout={horizontal ? 'vertical' : 'horizontal'}>
+      <BarChart
+        data={dados}
+        layout={horizontal ? 'vertical' : 'horizontal'}
+        margin={horizontal ? { top: 5, right: 16, left: 0, bottom: 5 } : { top: 5, right: 8, left: 0, bottom: 20 }}
+      >
         <CartesianGrid strokeDasharray="3 3" stroke={c.grade} vertical={horizontal} horizontal={!horizontal} />
         {horizontal ? (
           <>
             <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
-            <YAxis type="category" dataKey="nome" width={120} tick={eixo} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="nome" width={130} tick={eixo} axisLine={false} tickLine={false} interval={0} />
           </>
         ) : (
           <>
-            <XAxis dataKey="nome" tick={eixo} axisLine={false} tickLine={false} />
+            <XAxis dataKey="nome" tick={eixo} axisLine={false} tickLine={false} interval={0} height={40} tickMargin={8} />
             <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
           </>
         )}
         <Tooltip content={ChartTooltip} cursor={{ fill: c.cursor }} />
-        <Bar dataKey="total" name="Acidentes" fill={cor} radius={999} maxBarSize={18} />
+        <Bar
+          dataKey="total"
+          name="Acidentes"
+          fill={cor}
+          barSize={barSize}
+          maxBarSize={maxBarSize}
+          radius={horizontal ? [0, 8, 8, 0] : [8, 8, 0, 0]}
+        />
       </BarChart>
     </ResponsiveContainer>
   )
 }
 
+interface CartaoKpi {
+  titulo: string
+  valor: number
+  subtitulo: string
+  icon: ComponentType<{ className?: string }>
+  cor: 'sky' | 'red' | 'amber' | 'emerald'
+}
+
+/** Agrupa kpisGerais em exatamente 4 cards principais. */
+function montarKpis(k: KpisGerais): CartaoKpi[] {
+  const n = formatarNumero
+  return [
+    {
+      titulo: 'Colaboradores Ativos',
+      valor: k.colaboradoresAtivos,
+      subtitulo: `${n(k.colaboradoresAfastados)} afastado(s)`,
+      icon: Users,
+      cor: 'sky',
+    },
+    {
+      titulo: 'Acidentes no Período',
+      valor: k.totalAcidentesTipicosETrajeto,
+      subtitulo: `${n(k.acidentesComAfastamento)} com afastamento · ${n(k.totalQuaseAcidentes)} quase-acidente(s)`,
+      icon: AlertTriangle,
+      cor: 'red',
+    },
+    {
+      titulo: 'EPIs a Vencer (15d)',
+      valor: k.episVencendoEm15Dias,
+      subtitulo: 'Troca preventiva NR-06',
+      icon: HardHat,
+      cor: 'amber',
+    },
+    {
+      titulo: 'Kaizens & Saúde',
+      valor: k.kaizensImplantados,
+      subtitulo: `${n(k.totalDiasPerdidosAfastamento)} dias perdidos · ${n(k.encaminhamentosInss)} encaminhamento(s) INSS`,
+      icon: Lightbulb,
+      cor: 'emerald',
+    },
+  ]
+}
 export default function Dashboard() {
   const { tema } = useTheme()
   const cores = CORES_GRAFICO[tema]
@@ -124,7 +168,7 @@ export default function Dashboard() {
     void carregar('', '')
   }
 
-  const kpis = dados ? Object.entries(dados.kpisGerais ?? {}) : []
+  const kpis = dados?.kpisGerais ? montarKpis(dados.kpisGerais) : []
   const pontosTempoCasa = paraGrafico(dados?.acidentesPorTempoCasa ?? [])
   const totalTempoCasa = pontosTempoCasa.reduce((soma, p) => soma + p.total, 0)
   const inputCls =
@@ -134,7 +178,7 @@ export default function Dashboard() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-main">{saudacao()}, André</h1>
+          <h1 className="text-[28px] font-bold tracking-tight text-main">{`${saudacao()}, André`}</h1>
           <p className="mt-0.5 text-sm text-body">
             Acompanhe a segurança, conformidade de EPIs e saúde ocupacional da planta em tempo real.
           </p>
@@ -173,32 +217,31 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* KPIs reais (kpisGerais) — o primeiro recebe o destaque */}
+      {/* 4 cards principais (kpisGerais) — apenas o primeiro em destaque */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {carregando &&
           Array.from({ length: 4 }, (_, i) => (
             <Card key={i} className="flex flex-col gap-3 p-[18px]">
               <Skeleton className="h-9 w-9 rounded-xl" />
-              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-3 w-28" />
               <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-40" />
             </Card>
           ))}
         {!carregando && !erro && kpis.length === 0 && <p className="text-sm text-muted">Nenhum indicador retornado.</p>}
         {!carregando &&
-          kpis.map(([chave, valor], i) => {
-            const { icon, cor } = estiloKpi(chave)
+          kpis.map((kpi, i) => {
             const destaque = i === 0
             return (
-              <Card key={chave} destaque={destaque} className="flex flex-col justify-between p-[18px]">
-                <IconBox icon={icon} cor={cor} />
-                <p className="mt-3 text-[12.5px] font-semibold"
-                  style={{ color: destaque ? 'var(--featured-label)' : undefined }}>
-                  <span className={destaque ? '' : 'text-body'}>{rotuloKpi(chave)}</span>
+              <Card key={kpi.titulo} destaque={destaque} className="flex flex-col p-[18px]">
+                <IconBox icon={kpi.icon} cor={kpi.cor} />
+                <p className={`mt-3 text-[12.5px] font-semibold ${destaque ? 'text-[var(--featured-label)]' : 'text-body'}`}>
+                  {kpi.titulo}
                 </p>
-                <p className="mt-1 font-mono text-[30px] font-extrabold tracking-tight tabular-nums"
-                  style={{ color: destaque ? 'var(--featured-val)' : 'var(--text-main)' }}>
-                  {formatarValor(valor)}
+                <p className={`mt-1 font-mono text-[30px] font-extrabold tracking-tight tabular-nums ${destaque ? 'text-white' : 'text-main'}`}>
+                  {formatarNumero(kpi.valor)}
                 </p>
+                <p className={`mt-1 text-xs ${destaque ? 'text-[var(--featured-label)]' : 'text-muted'}`}>{kpi.subtitulo}</p>
               </Card>
             )
           })}
@@ -206,10 +249,10 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Painel titulo="Acidentes por Setor" subtitulo="Total de ocorrências por área" carregando={carregando}>
-          <GraficoBarras dados={paraGrafico(dados?.acidentesPorSetor ?? [])} cor={cores.ancora} />
+          <GraficoBarras dados={paraGrafico(dados?.acidentesPorSetor ?? [], 'nomeSetor')} cor={cores.ancora} barSize={38} />
         </Painel>
         <Painel titulo="Partes do Corpo Mais Afetadas" subtitulo="Ranking de lesões por região anatômica" carregando={carregando}>
-          <GraficoBarras dados={paraGrafico(dados?.acidentesPorParteCorpo ?? [])} cor={cores.risco} horizontal />
+          <GraficoBarras dados={paraGrafico(dados?.acidentesPorParteCorpo ?? [])} cor={cores.risco} horizontal barSize={24} maxBarSize={28} />
         </Painel>
       </div>
 

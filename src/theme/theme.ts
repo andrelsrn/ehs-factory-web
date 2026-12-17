@@ -27,19 +27,19 @@ export interface CoresGrafico {
 
 export const CORES_GRAFICO: Record<Tema, CoresGrafico> = {
   light: {
-    ancora: '#0F2E24',
+    ancora: '#2563EB',
     risco: '#E11D48',
-    eixo: '#64748B',
-    grade: 'rgba(15,46,36,0.08)',
-    cursor: 'rgba(15,46,36,0.05)',
-    paleta: ['#0F2E24', '#22C55E', '#BBF7D0', '#D97706', '#E11D48'],
+    eixo: '#475569',
+    grade: '#E2E8F0',
+    cursor: 'rgba(37,99,235,0.06)',
+    paleta: ['#2563EB', '#0F172A', '#93C5FD', '#D97706', '#E11D48'],
   },
   dark: {
-    ancora: '#22C55E',
+    ancora: '#3B82F6',
     risco: '#FB7185',
-    eixo: '#71717A',
+    eixo: '#94A3B8',
     grade: 'rgba(255,255,255,0.07)',
     cursor: 'rgba(255,255,255,0.05)',
-    paleta: ['#22C55E', '#A1A1AA', '#52525B', '#FBBF24', '#FB7185'],
+    paleta: ['#3B82F6', '#94A3B8', '#334155', '#FBBF24', '#FB7185'],
   },
 }

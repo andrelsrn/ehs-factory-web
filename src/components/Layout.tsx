@@ -81,7 +81,7 @@ function Sidebar() {
       <div className={`flex items-center gap-2 border-b border-line pb-2.5 ${aberto ? 'justify-between pl-1' : 'justify-center'}`}>
         {aberto && (
           <span className="flex items-center gap-2 text-sm font-extrabold tracking-tight text-main">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-accent/40 bg-[#0F2E24] text-[#BBF7D0]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-accent/40 bg-[#0F172A] text-[#BFDBFE]">
               <ShieldCheck className="h-4 w-4" />
             </span>
             EHS Factory
@@ -151,7 +151,7 @@ function Sidebar() {
 
 export default function Layout() {
   return (
-    <div className="mx-auto flex max-w-[1520px] items-start gap-5 p-5">
+    <div className="flex w-full items-start gap-5 px-6 py-5">
       <Sidebar />
       <main className="min-w-0 flex-1">
         <Outlet />

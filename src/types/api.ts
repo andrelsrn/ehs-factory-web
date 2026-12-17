@@ -174,10 +174,22 @@ export interface AfastamentoRequest {
 export type DashboardValor = string | number | boolean | null
 export type DashboardItem = Record<string, DashboardValor>
 
+export interface KpisGerais {
+  colaboradoresAtivos: number
+  colaboradoresAfastados: number
+  totalAcidentesTipicosETrajeto: number
+  acidentesComAfastamento: number
+  totalQuaseAcidentes: number
+  episVencendoEm15Dias: number
+  kaizensImplantados: number
+  totalDiasPerdidosAfastamento: number
+  encaminhamentosInss: number
+}
+
 export interface DashboardResponse {
   dataInicioFiltro: string | null
   dataFimFiltro: string | null
-  kpisGerais: Record<string, DashboardValor>
+  kpisGerais: KpisGerais
   acidentesPorParteCorpo: DashboardItem[]
   acidentesPorTempoCasa: DashboardItem[]
   acidentesPorSetor: DashboardItem[]
