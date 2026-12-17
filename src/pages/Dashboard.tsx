@@ -44,19 +44,25 @@ function Painel({
   titulo,
   subtitulo,
   carregando,
+  altura = 280,
+  extra,
   children,
   className = '',
 }: {
   titulo: string
   subtitulo?: string
   carregando: boolean
+  altura?: number
+  extra?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
     <Card className={`flex h-full min-w-0 flex-col p-[22px] ${className}`}>
-      <CardHeader titulo={titulo} subtitulo={subtitulo} />
-      <div className="h-[280px] w-full min-w-0">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
+      <CardHeader titulo={titulo} subtitulo={subtitulo} extra={extra} />
+      <div style={{ height: altura }} className="w-full min-w-0">
+        {carregando ? <Skeleton className="h-full w-full" /> : children}
+      </div>
     </Card>
   )
 }
@@ -159,6 +165,7 @@ export default function Dashboard() {
 
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
+  const [exibirSetoresZerados, setExibirSetoresZerados] = useState(true)
   const [dados, setDados] = useState<DashboardResponse | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -187,11 +194,15 @@ export default function Dashboard() {
   }
 
   const kpis = dados?.kpisGerais ? montarKpis(dados.kpisGerais) : []
-  const setores = dados?.acidentesPorSetor ?? []
+  const todosSetores = dados?.acidentesPorSetor ?? []
+  const temSetoresZerados = todosSetores.some((s) => s.totalAcidentes === 0)
+  const setores = exibirSetoresZerados ? todosSetores : todosSetores.filter((s) => s.totalAcidentes > 0)
+  const alturaGraficoSetores = Math.max(280, setores.length * 36)
   const partesCorpo = (dados?.acidentesPorParteCorpo ?? []).map((item) => ({
     ...item,
     rotuloValor: `${formatarNumero(item.quantidadeAcidentes)} (${formatarPercentual(item.percentual)})`,
   }))
+  const alturaGraficoPartes = Math.max(280, partesCorpo.length * 38)
   const tempoCasa = dados?.acidentesPorTempoCasa ?? []
 
   const inputCls =
@@ -306,32 +317,50 @@ export default function Dashboard() {
           titulo="Acidentes por Setor"
           subtitulo="Total de ocorrências por área fabril"
           carregando={carregando}
+          altura={alturaGraficoSetores}
+          extra={
+            !carregando && temSetoresZerados ? (
+              <button
+                type="button"
+                onClick={() => setExibirSetoresZerados((v) => !v)}
+                className="shrink-0 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+              >
+                {exibirSetoresZerados ? 'Ocultar zerados' : `Exibir todos (${todosSetores.length})`}
+              </button>
+            ) : undefined
+          }
           className="lg:col-span-7"
         >
           {setores.length === 0 ? (
             <SemDados />
           ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={setores} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} vertical={false} />
-                <XAxis
+            <ResponsiveContainer width="100%" height={alturaGraficoSetores}>
+              <BarChart data={setores} layout="vertical" margin={{ top: 8, right: 40, left: 4, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
+                <YAxis
+                  type="category"
                   dataKey="nomeSetor"
-                  tick={eixo}
+                  width={140}
+                  tick={{ fontSize: 12, fill: cores.eixo }}
                   axisLine={false}
                   tickLine={false}
                   interval={0}
-                  height={44}
-                  tickMargin={8}
                 />
-                <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
                 <Tooltip content={TooltipSetor} cursor={{ fill: cores.cursor }} />
                 <Bar
                   dataKey="totalAcidentes"
                   name="Acidentes"
                   fill={cores.ancora}
-                  barSize={38}
-                  radius={[8, 8, 0, 0]}
-                />
+                  barSize={20}
+                  radius={[0, 6, 6, 0]}
+                >
+                  <LabelList
+                    dataKey="totalAcidentes"
+                    position="right"
+                    style={{ fontSize: 12, fill: cores.eixo, fontVariantNumeric: 'tabular-nums' }}
+                  />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -341,12 +370,13 @@ export default function Dashboard() {
           titulo="Partes do Corpo Mais Afetadas"
           subtitulo="Ranking de lesões por região anatômica"
           carregando={carregando}
+          altura={alturaGraficoPartes}
           className="lg:col-span-5"
         >
           {partesCorpo.length === 0 ? (
             <SemDados />
           ) : (
-            <ResponsiveContainer width="100%" height={280}>
+            <ResponsiveContainer width="100%" height={alturaGraficoPartes}>
               <BarChart data={partesCorpo} layout="vertical" margin={{ top: 8, right: 80, left: 4, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} horizontal={false} />
                 <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
