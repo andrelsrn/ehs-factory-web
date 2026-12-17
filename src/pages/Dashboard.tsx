@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import type { KpisGerais } from '../services/api'
-import { AlertTriangle, HardHat, Lightbulb, Users } from 'lucide-react'
+import { AlertTriangle, CalendarClock, HardHat, HeartPulse, Lightbulb, ShieldAlert, Users } from 'lucide-react'
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -14,10 +15,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import type { TooltipContentProps } from 'recharts'
 import { getDashboard, getErrorMessage } from '../services/api'
-import type { DashboardResponse } from '../services/api'
-import { formatarNumero, paraGrafico } from '../utils/dashboard'
-import type { PontoGrafico } from '../utils/dashboard'
+import type {
+  AcidentePorParteCorpo,
+  AcidentePorSetor,
+  DashboardResponse,
+  KpisGerais,
+} from '../services/api'
+import { formatarNumero, formatarPercentual } from '../utils/dashboard'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -26,14 +32,22 @@ import { CORES_GRAFICO, useTheme } from '../theme/theme'
 
 function saudacao(): string {
   const h = new Date().getHours()
-  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+  if (h < 12) return 'Bom dia'
+  if (h < 18) return 'Boa tarde'
+  return 'Boa noite'
 }
 
 function SemDados() {
-  return <p className="flex h-full items-center justify-center text-sm text-muted">Sem dados no período.</p>
+  return <p className="flex h-full items-center justify-center text-sm text-muted">Sem registros no período</p>
 }
 
-function Painel({ titulo, subtitulo, carregando, children, className = '' }: {
+function Painel({
+  titulo,
+  subtitulo,
+  carregando,
+  children,
+  className = '',
+}: {
   titulo: string
   subtitulo?: string
   carregando: boolean
@@ -41,56 +55,59 @@ function Painel({ titulo, subtitulo, carregando, children, className = '' }: {
   className?: string
 }) {
   return (
-    <Card className={`p-[22px] ${className}`}>
+    <Card className={`flex h-full flex-col p-[22px] ${className}`}>
       <CardHeader titulo={titulo} subtitulo={subtitulo} />
-      <div className="h-72">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
+      <div className="h-72 flex-1">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
     </Card>
   )
 }
 
-interface GraficoBarrasProps {
-  dados: PontoGrafico[]
-  cor: string
-  horizontal?: boolean
-  barSize: number
-  maxBarSize?: number
+function TooltipSetor({ active, payload }: TooltipContentProps) {
+  if (!active || !payload || payload.length === 0) return null
+  const item = payload[0]?.payload as AcidentePorSetor | undefined
+  if (!item) return null
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-[#061326] px-3.5 py-2.5 text-xs text-zinc-100 shadow-lg">
+      <p className="mb-1.5 text-sm font-bold text-white">{item.nomeSetor}</p>
+      <div className="space-y-1 tabular-nums">
+        <p className="flex items-center justify-between gap-4">
+          <span className="text-zinc-400">Grau de Risco:</span>
+          <span className="font-semibold text-amber-400">{formatarNumero(item.grauRisco)}</span>
+        </p>
+        <p className="flex items-center justify-between gap-4">
+          <span className="text-zinc-400">Total de Acidentes:</span>
+          <span className="font-semibold text-red-400">{formatarNumero(item.totalAcidentes)}</span>
+        </p>
+        <p className="flex items-center justify-between gap-4">
+          <span className="text-zinc-400">Com Afastamento:</span>
+          <span className="font-semibold text-zinc-100">{formatarNumero(item.acidentesComAfastamento)}</span>
+        </p>
+        <p className="flex items-center justify-between gap-4">
+          <span className="text-zinc-400">Kaizens Implantados:</span>
+          <span className="font-semibold text-emerald-400">{formatarNumero(item.kaizensImplantados)}</span>
+        </p>
+      </div>
+    </div>
+  )
 }
 
-function GraficoBarras({ dados, cor, horizontal = false, barSize, maxBarSize }: GraficoBarrasProps) {
-  const { tema } = useTheme()
-  const c = CORES_GRAFICO[tema]
-  const eixo = { fontSize: 12, fill: c.eixo }
-  if (dados.length === 0) return <SemDados />
+function TooltipParteCorpo({ active, payload }: TooltipContentProps) {
+  if (!active || !payload || payload.length === 0) return null
+  const item = payload[0]?.payload as AcidentePorParteCorpo | undefined
+  if (!item) return null
+
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart
-        data={dados}
-        layout={horizontal ? 'vertical' : 'horizontal'}
-        margin={horizontal ? { top: 5, right: 16, left: 0, bottom: 5 } : { top: 5, right: 8, left: 0, bottom: 20 }}
-      >
-        <CartesianGrid strokeDasharray="3 3" stroke={c.grade} vertical={horizontal} horizontal={!horizontal} />
-        {horizontal ? (
-          <>
-            <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
-            <YAxis type="category" dataKey="nome" width={130} tick={eixo} axisLine={false} tickLine={false} interval={0} />
-          </>
-        ) : (
-          <>
-            <XAxis dataKey="nome" tick={eixo} axisLine={false} tickLine={false} interval={0} height={40} tickMargin={8} />
-            <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
-          </>
-        )}
-        <Tooltip content={ChartTooltip} cursor={{ fill: c.cursor }} />
-        <Bar
-          dataKey="total"
-          name="Acidentes"
-          fill={cor}
-          barSize={barSize}
-          maxBarSize={maxBarSize}
-          radius={horizontal ? [0, 8, 8, 0] : [8, 8, 0, 0]}
-        />
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="rounded-xl border border-white/10 bg-[#061326] px-3.5 py-2.5 text-xs text-zinc-100 shadow-lg">
+      <p className="font-bold text-white">{item.parteCorpo}</p>
+      <p className="mb-1.5 text-[11px] text-sky-300">{item.grupoAnatomico}</p>
+      <p className="tabular-nums text-zinc-200">
+        Ocorrências:{' '}
+        <span className="font-semibold text-white">
+          {formatarNumero(item.quantidadeAcidentes)} ({formatarPercentual(item.percentual)})
+        </span>
+      </p>
+    </div>
   )
 }
 
@@ -105,18 +122,21 @@ interface CartaoKpi {
 /** Agrupa kpisGerais em exatamente 4 cards principais. */
 function montarKpis(k: KpisGerais): CartaoKpi[] {
   const n = formatarNumero
+  const efetivoTotal = k.colaboradoresAtivos + k.colaboradoresAfastados
+  const percentualAfastados = efetivoTotal > 0 ? (k.colaboradoresAfastados / efetivoTotal) * 100 : 0
+
   return [
     {
       titulo: 'Colaboradores Ativos',
       valor: k.colaboradoresAtivos,
-      subtitulo: `${n(k.colaboradoresAfastados)} afastado(s)`,
+      subtitulo: `${n(k.colaboradoresAfastados)} afastado(s) (${formatarPercentual(percentualAfastados)})`,
       icon: Users,
       cor: 'sky',
     },
     {
       titulo: 'Acidentes no Período',
       valor: k.totalAcidentesTipicosETrajeto,
-      subtitulo: `${n(k.acidentesComAfastamento)} com afastamento · ${n(k.totalQuaseAcidentes)} quase-acidente(s)`,
+      subtitulo: `${n(k.acidentesComAfastamento)} c/ afastamento · ${n(k.totalQuaseAcidentes)} quase-acidente(s)`,
       icon: AlertTriangle,
       cor: 'red',
     },
@@ -128,17 +148,20 @@ function montarKpis(k: KpisGerais): CartaoKpi[] {
       cor: 'amber',
     },
     {
-      titulo: 'Kaizens & Saúde',
+      titulo: 'Kaizens de Segurança e Ergonomia',
       valor: k.kaizensImplantados,
-      subtitulo: `${n(k.totalDiasPerdidosAfastamento)} dias perdidos · ${n(k.encaminhamentosInss)} INSS`,
+      subtitulo: 'Melhorias implantadas',
       icon: Lightbulb,
       cor: 'emerald',
     },
   ]
 }
+
 export default function Dashboard() {
   const { tema } = useTheme()
   const cores = CORES_GRAFICO[tema]
+  const eixo = { fontSize: 12, fill: cores.eixo }
+
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [dados, setDados] = useState<DashboardResponse | null>(null)
@@ -169,13 +192,19 @@ export default function Dashboard() {
   }
 
   const kpis = dados?.kpisGerais ? montarKpis(dados.kpisGerais) : []
-  const pontosTempoCasa = paraGrafico(dados?.acidentesPorTempoCasa ?? [])
-  const totalTempoCasa = pontosTempoCasa.reduce((soma, p) => soma + p.total, 0)
+  const setores = dados?.acidentesPorSetor ?? []
+  const partesCorpo = (dados?.acidentesPorParteCorpo ?? []).map((item) => ({
+    ...item,
+    rotuloValor: `${formatarNumero(item.quantidadeAcidentes)} (${formatarPercentual(item.percentual)})`,
+  }))
+  const tempoCasa = dados?.acidentesPorTempoCasa ?? []
+
   const inputCls =
     'mt-1 block rounded-xl border border-line bg-card px-3 py-2 text-sm tabular-nums text-main outline-none focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold tracking-tight text-main">{`${saudacao()}, André`}</h1>
@@ -192,20 +221,35 @@ export default function Dashboard() {
         >
           <label className="text-xs font-medium uppercase tracking-wide text-muted">
             Data início
-            <input type="date" value={dataInicio} max={dataFim || undefined}
-              onChange={(e) => setDataInicio(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={dataInicio}
+              max={dataFim || undefined}
+              onChange={(e) => setDataInicio(e.target.value)}
+              className={inputCls}
+            />
           </label>
           <label className="text-xs font-medium uppercase tracking-wide text-muted">
             Data fim
-            <input type="date" value={dataFim} min={dataInicio || undefined}
-              onChange={(e) => setDataFim(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={dataFim}
+              min={dataInicio || undefined}
+              onChange={(e) => setDataFim(e.target.value)}
+              className={inputCls}
+            />
           </label>
-          <button type="submit"
-            className="rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90">
+          <button
+            type="submit"
+            className="rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+          >
             Filtrar
           </button>
-          <button type="button" onClick={limpar}
-            className="rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong">
+          <button
+            type="button"
+            onClick={limpar}
+            className="rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
+          >
             Limpar
           </button>
         </form>
@@ -217,95 +261,250 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 4 cards principais (kpisGerais) — apenas o primeiro em destaque */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Linha de KPIs (4 cards alinhados com mesma altura) */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {carregando &&
           Array.from({ length: 4 }, (_, i) => (
-            <Card key={i} className="flex flex-col gap-3 p-[18px]">
+            <Card key={i} className="flex h-full flex-col gap-3 p-[18px]">
               <Skeleton className="h-9 w-9 rounded-xl" />
               <Skeleton className="h-3 w-28" />
               <Skeleton className="h-8 w-16" />
               <Skeleton className="h-3 w-40" />
             </Card>
           ))}
-        {!carregando && !erro && kpis.length === 0 && <p className="text-sm text-muted">Nenhum indicador retornado.</p>}
+        {!carregando && !erro && kpis.length === 0 && (
+          <p className="text-sm text-muted">Sem registros no período</p>
+        )}
         {!carregando &&
           kpis.map((kpi, i) => {
             const destaque = i === 0
             return (
-              <Card key={kpi.titulo} destaque={destaque} className="flex flex-col p-[18px]">
-                <IconBox icon={kpi.icon} cor={kpi.cor} />
-                <p className={`mt-3 text-[12.5px] font-semibold ${destaque ? 'text-[var(--featured-label)]' : 'text-body'}`}>
-                  {kpi.titulo}
+              <Card key={kpi.titulo} destaque={destaque} className="flex h-full flex-col justify-between p-[18px]">
+                <div>
+                  <IconBox icon={kpi.icon} cor={kpi.cor} />
+                  <p
+                    className={`mt-3 text-[12.5px] font-semibold ${
+                      destaque ? 'text-[var(--featured-label)]' : 'text-body'
+                    }`}
+                  >
+                    {kpi.titulo}
+                  </p>
+                  <p
+                    className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${
+                      destaque ? 'text-white' : 'text-main'
+                    }`}
+                  >
+                    {formatarNumero(kpi.valor)}
+                  </p>
+                </div>
+                <p className={`mt-2 text-xs tabular-nums ${destaque ? 'text-[var(--featured-label)]' : 'text-muted'}`}>
+                  {kpi.subtitulo}
                 </p>
-                <p className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${destaque ? 'text-white' : 'text-main'}`}>
-                  {formatarNumero(kpi.valor)}
-                </p>
-                <p className={`mt-1 text-xs ${destaque ? 'text-[var(--featured-label)]' : 'text-muted'}`}>{kpi.subtitulo}</p>
               </Card>
             )
           })}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Painel titulo="Acidentes por Setor" subtitulo="Total de ocorrências por área" carregando={carregando}>
-          <GraficoBarras dados={paraGrafico(dados?.acidentesPorSetor ?? [], 'nomeSetor')} cor={cores.ancora} barSize={38} />
+      {/* Linha de Gráficos (7 / 5) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Painel
+          titulo="Acidentes vs. Kaizens por Setor"
+          subtitulo="Comparativo de ocorrências e melhorias implantadas por área"
+          carregando={carregando}
+          className="lg:col-span-7"
+        >
+          {setores.length === 0 ? (
+            <SemDados />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={setores} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} vertical={false} />
+                <XAxis
+                  dataKey="nomeSetor"
+                  tick={eixo}
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                  height={44}
+                  tickMargin={8}
+                />
+                <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
+                <Tooltip content={TooltipSetor} cursor={{ fill: cores.cursor }} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
+                <Bar
+                  dataKey="totalAcidentes"
+                  name="Acidentes"
+                  fill={cores.risco}
+                  barSize={26}
+                  radius={[6, 6, 0, 0]}
+                />
+                <Bar
+                  dataKey="kaizensImplantados"
+                  name="Kaizens Implantados"
+                  fill="#10B981"
+                  barSize={26}
+                  radius={[6, 6, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </Painel>
-        <Painel titulo="Partes do Corpo Mais Afetadas" subtitulo="Ranking de lesões por região anatômica" carregando={carregando}>
-          <GraficoBarras dados={paraGrafico(dados?.acidentesPorParteCorpo ?? [])} cor={cores.risco} horizontal barSize={24} maxBarSize={28} />
+
+        <Painel
+          titulo="Partes do Corpo Mais Afetadas"
+          subtitulo="Ranking de lesões por região anatômica"
+          carregando={carregando}
+          className="lg:col-span-5"
+        >
+          {partesCorpo.length === 0 ? (
+            <SemDados />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={partesCorpo} layout="vertical" margin={{ top: 5, right: 76, left: 4, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
+                <YAxis
+                  type="category"
+                  dataKey="parteCorpo"
+                  width={120}
+                  tick={eixo}
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                />
+                <Tooltip content={TooltipParteCorpo} cursor={{ fill: cores.cursor }} />
+                <Bar
+                  dataKey="quantidadeAcidentes"
+                  name="Acidentes"
+                  fill={cores.risco}
+                  barSize={22}
+                  maxBarSize={26}
+                  radius={[0, 6, 6, 0]}
+                >
+                  <LabelList
+                    dataKey="rotuloValor"
+                    position="right"
+                    style={{ fontSize: 12, fill: cores.eixo, fontVariantNumeric: 'tabular-nums' }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </Painel>
       </div>
 
-      <Card className="p-[22px]">
-        <CardHeader titulo="Distribuição por Tempo de Casa até o Acidente" subtitulo="Faixas de tempo de empresa" />
-        {carregando ? (
-          <Skeleton className="h-56 w-full" />
-        ) : pontosTempoCasa.length === 0 ? (
-          <div className="h-40"><SemDados /></div>
-        ) : (
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[260px_1fr]">
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pontosTempoCasa} dataKey="total" nameKey="nome" innerRadius={55} outerRadius={95}
-                    paddingAngle={2} stroke="var(--bg-card)" strokeWidth={2}>
-                    {pontosTempoCasa.map((p, i) => (
-                      <Cell key={p.nome} fill={cores.paleta[i % cores.paleta.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={ChartTooltip} />
-                </PieChart>
-              </ResponsiveContainer>
+      {/* Linha Inferior (8 / 4) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card className="flex h-full flex-col p-[22px] lg:col-span-8">
+          <CardHeader titulo="Tempo de Casa até o Acidente" subtitulo="Distribuição por faixa de experiência" />
+          {carregando ? (
+            <Skeleton className="h-56 w-full" />
+          ) : tempoCasa.length === 0 ? (
+            <div className="h-44">
+              <SemDados />
             </div>
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr>
-                  {['Faixa de experiência', 'Ocorrências', 'Percentual'].map((h) => (
-                    <th key={h} className="border-b border-line px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {pontosTempoCasa.map((p, i) => (
-                  <tr key={p.nome} className="border-b border-line last:border-b-0">
-                    <td className="px-2.5 py-3 text-[13px] font-bold text-main">
-                      <span className="mr-2 inline-block h-2 w-2 rounded-full"
-                        style={{ background: cores.paleta[i % cores.paleta.length] }} />
-                      {p.nome}
-                    </td>
-                    <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">{p.total}</td>
-                    <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
-                      {totalTempoCasa > 0 ? ((p.total / totalTempoCasa) * 100).toFixed(1) : '0.0'}%
-                    </td>
+          ) : (
+            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[240px_1fr]">
+              <div className="h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={tempoCasa}
+                      dataKey="quantidadeAcidentes"
+                      nameKey="faixaTempoCasa"
+                      innerRadius={55}
+                      outerRadius={92}
+                      paddingAngle={2}
+                      stroke="var(--bg-card)"
+                      strokeWidth={2}
+                    >
+                      {tempoCasa.map((item, i) => (
+                        <Cell key={item.faixaTempoCasa} fill={cores.paleta[i % cores.paleta.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={ChartTooltip} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr>
+                    {['Faixa de Tempo de Casa', 'Ocorrências', 'Percentual'].map((h) => (
+                      <th
+                        key={h}
+                        className="border-b border-line px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted"
+                      >
+                        {h}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                </thead>
+                <tbody>
+                  {tempoCasa.map((item, i) => (
+                    <tr key={item.faixaTempoCasa} className="border-b border-line last:border-b-0">
+                      <td className="px-2.5 py-3 text-[13px] font-bold text-main">
+                        <span
+                          className="mr-2 inline-block h-2 w-2 rounded-full"
+                          style={{ background: cores.paleta[i % cores.paleta.length] }}
+                        />
+                        {item.faixaTempoCasa}
+                      </td>
+                      <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
+                        {formatarNumero(item.quantidadeAcidentes)}
+                      </td>
+                      <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
+                        {formatarPercentual(item.percentual)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card className="flex h-full flex-col justify-between p-[22px] lg:col-span-4">
+          <CardHeader
+            titulo="Saúde & Afastamentos"
+            subtitulo="Impacto ocupacional e encaminhamentos previdenciários"
+            extra={<IconBox icon={HeartPulse} cor="sky" />}
+          />
+          {carregando ? (
+            <div className="space-y-3">
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
+            </div>
+          ) : !dados?.kpisGerais ? (
+            <div className="h-44">
+              <SemDados />
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col justify-center gap-3">
+              <div className="flex items-center justify-between rounded-2xl border border-line bg-subcard p-4">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Dias Perdidos no Período</p>
+                  <p className="mt-1 text-3xl font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(dados.kpisGerais.totalDiasPerdidosAfastamento)}
+                  </p>
+                </div>
+                <IconBox icon={CalendarClock} cor="amber" />
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-line bg-subcard p-4">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                    Encaminhamentos ao INSS &gt; 15 dias
+                  </p>
+                  <p className="mt-1 text-3xl font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(dados.kpisGerais.encaminhamentosInss)}
+                  </p>
+                </div>
+                <IconBox icon={ShieldAlert} cor="red" />
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   )
 }

@@ -169,11 +169,6 @@ export interface AfastamentoRequest {
 }
 
 // ---------- Dashboard ----------
-// O contrato fornece apenas os nomes dos campos de topo. Os itens internos
-// são tratados de forma tolerante (ver utils/dashboard.ts) até que o DTO exato seja confirmado.
-export type DashboardValor = string | number | boolean | null
-export type DashboardItem = Record<string, DashboardValor>
-
 export interface KpisGerais {
   colaboradoresAtivos: number
   colaboradoresAfastados: number
@@ -186,13 +181,34 @@ export interface KpisGerais {
   encaminhamentosInss: number
 }
 
+export interface AcidentePorSetor {
+  nomeSetor: string
+  grauRisco: number
+  totalAcidentes: number
+  acidentesComAfastamento: number
+  kaizensImplantados: number
+}
+
+export interface AcidentePorParteCorpo {
+  parteCorpo: string
+  grupoAnatomico: string
+  quantidadeAcidentes: number
+  percentual: number
+}
+
+export interface AcidentePorTempoCasa {
+  faixaTempoCasa: string
+  quantidadeAcidentes: number
+  percentual: number
+}
+
 export interface DashboardResponse {
   dataInicioFiltro: string | null
   dataFimFiltro: string | null
   kpisGerais: KpisGerais
-  acidentesPorParteCorpo: DashboardItem[]
-  acidentesPorTempoCasa: DashboardItem[]
-  acidentesPorSetor: DashboardItem[]
+  acidentesPorParteCorpo: AcidentePorParteCorpo[]
+  acidentesPorTempoCasa: AcidentePorTempoCasa[]
+  acidentesPorSetor: AcidentePorSetor[]
 }
 
 export interface DashboardFiltros {
