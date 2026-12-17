@@ -3,9 +3,9 @@ import Layout from './components/Layout'
 import Acidentes from './pages/Acidentes'
 import Colaboradores from './pages/Colaboradores'
 import Dashboard from './pages/Dashboard'
-import EmConstrucao from './pages/EmConstrucao'
 import Epis from './pages/Epis'
 import Kaizens from './pages/Kaizens'
+import SaudeOcupacional from './pages/SaudeOcupacional'
 
 export default function App() {
   return (
@@ -17,7 +17,7 @@ export default function App() {
           <Route path="epis" element={<Epis />} />
           <Route path="acidentes" element={<Acidentes />} />
           <Route path="kaizens" element={<Kaizens />} />
-          <Route path="saude" element={<EmConstrucao titulo="Saúde Ocupacional" />} />
+          <Route path="saude" element={<SaudeOcupacional />} />
         </Route>
       </Routes>
     </BrowserRouter>

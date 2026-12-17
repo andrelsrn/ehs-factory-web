@@ -40,11 +40,13 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
   - `StatusKaizen`: `PENDING_REVIEW` | `APPROVED` | `IMPLEMENTED` | `REJECTED`
 
 ## 5. Saúde Ocupacional (`/saude/...`)
-- `GET/POST /saude/equipe-medica` -> `{ nomeCompleto, registroConselho, especialidade }` (`OCCUPATIONAL_MEDICINE` | `ORTHOPEDICS` | `AUDIOLOGY` | `NURSING`)
-- `GET/POST /saude/consultas` -> `{ colaboradorId, medicoId, tipoConsulta, agendadaPara }` (`ASO_ADMISSION` | `ASO_PERIODIC` | `ASO_RETURN` | `ASO_DISMISSAL` | `SPECIALTY_CONSULT`)
+- `GET /saude/equipe-medica` -> `Array<{ id, nomeCompleto, registroConselho, especialidade, ativo, criadoEm }>`
+- `POST /saude/equipe-medica` -> `{ nomeCompleto, registroConselho, especialidade }` (`OCCUPATIONAL_MEDICINE` | `ORTHOPEDICS` | `AUDIOLOGY` | `NURSING`)
+- `GET /saude/consultas` -> `Array<{ id, colaboradorId, nomeColaborador, medicoId, nomeMedico, especialidadeMedico?, tipoConsulta, agendadaPara, status, resultadoAso, anotacoesClinicas? }>` (`status`: `SCHEDULED` | `COMPLETED` | `CANCELED`)
+- `POST /saude/consultas` -> `{ colaboradorId, medicoId, tipoConsulta, agendadaPara (YYYY-MM-DDTHH:mm:ss futura) }` (`ASO_ADMISSION` | `ASO_PERIODIC` | `ASO_RETURN` | `ASO_DISMISSAL` | `SPECIALTY_CONSULT`)
 - `PATCH /saude/consultas/{id}/concluir` -> `{ resultadoAso, anotacoesClinicas? }` (`FIT` | `UNFIT` | `FIT_WITH_RESTRICTIONS`)
 - `POST /saude/afastamentos` -> `{ colaboradorId, acidenteId?, dataInicio, dataFim, codigoCid10? }`
-- `GET /saude/afastamentos?visaoMedica=boolean` -> Quando `false`, `codigoCid10` vem como `"RESTRITO_LGPD"`.
+- `GET /saude/afastamentos?visaoMedica=boolean` -> `Array<{ id, colaboradorId, nomeColaborador, setorColaborador, acidenteId, dataInicio, dataFim, totalDias, codigoCid10, encaminhamentoInss }>` (quando `visaoMedica=false`, `codigoCid10` vem como `"RESTRITO_LGPD"`).
 
 ## 6. Dashboard (`/dashboard`)
 - `GET /dashboard?dataInicio=YYYY-MM-DD&dataFim=YYYY-MM-DD`

@@ -219,12 +219,38 @@ export type TipoConsulta =
   | 'ASO_RETURN'
   | 'ASO_DISMISSAL'
   | 'SPECIALTY_CONSULT'
+export type StatusConsulta = 'SCHEDULED' | 'COMPLETED' | 'CANCELED'
 export type ResultadoAso = 'FIT' | 'UNFIT' | 'FIT_WITH_RESTRICTIONS'
+
+export interface MembroEquipeMedica {
+  id: string
+  nomeCompleto: string
+  registroConselho: string
+  especialidade: EspecialidadeMedica
+  ativo: boolean
+  criadoEm?: string | null
+}
 
 export interface MembroEquipeMedicaRequest {
   nomeCompleto: string
   registroConselho: string
   especialidade: EspecialidadeMedica
+}
+
+export interface ConsultaOcupacional {
+  id: string
+  colaboradorId: string
+  nomeColaborador?: string
+  medicoId: string
+  nomeMedico?: string
+  especialidadeMedico?: EspecialidadeMedica
+  especialidade?: EspecialidadeMedica
+  tipoConsulta: TipoConsulta
+  agendadaPara: string
+  status: StatusConsulta
+  resultadoAso: ResultadoAso | null
+  anotacoesClinicas?: string | null
+  concluidaEm?: string | null
 }
 
 export interface ConsultaRequest {
@@ -237,6 +263,19 @@ export interface ConsultaRequest {
 export interface ConclusaoConsultaRequest {
   resultadoAso: ResultadoAso
   anotacoesClinicas?: string
+}
+
+export interface Afastamento {
+  id: string
+  colaboradorId: string
+  nomeColaborador: string
+  setorColaborador: string
+  acidenteId: string | null
+  dataInicio: string
+  dataFim: string
+  totalDias: number
+  codigoCid10: string | null
+  encaminhamentoInss: boolean
 }
 
 export interface AfastamentoRequest {

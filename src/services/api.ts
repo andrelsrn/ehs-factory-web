@@ -2,10 +2,15 @@ import axios, { isAxiosError } from 'axios'
 import type {
   Acidente,
   AcidenteRequest,
+  Afastamento,
+  AfastamentoRequest,
   AnaliseHolisticaRequest,
   Colaborador,
   ColaboradorRequest,
   ColaboradorUpdateRequest,
+  ConclusaoConsultaRequest,
+  ConsultaOcupacional,
+  ConsultaRequest,
   DashboardFiltros,
   DashboardResponse,
   EntregaEpi,
@@ -15,6 +20,8 @@ import type {
   Kaizen,
   KaizenAvaliacaoRequest,
   KaizenRequest,
+  MembroEquipeMedica,
+  MembroEquipeMedicaRequest,
   Page,
   PaginacaoParams,
   ParteCorpo,
@@ -147,5 +154,46 @@ export async function criarKaizen(payload: KaizenRequest): Promise<Kaizen> {
 
 export async function avaliarKaizen(id: string, payload: KaizenAvaliacaoRequest): Promise<Kaizen> {
   const { data } = await api.patch<Kaizen>(`/kaizens/${id}/avaliar`, payload)
+  return data
+}
+
+// ---------- Saúde Ocupacional ----------
+export async function getEquipeMedica(): Promise<MembroEquipeMedica[]> {
+  const { data } = await api.get<MembroEquipeMedica[]>('/saude/equipe-medica')
+  return data
+}
+
+export async function criarMembroEquipeMedica(payload: MembroEquipeMedicaRequest): Promise<MembroEquipeMedica> {
+  const { data } = await api.post<MembroEquipeMedica>('/saude/equipe-medica', payload)
+  return data
+}
+
+export async function getConsultas(): Promise<ConsultaOcupacional[]> {
+  const { data } = await api.get<ConsultaOcupacional[]>('/saude/consultas')
+  return data
+}
+
+export async function agendarConsulta(payload: ConsultaRequest): Promise<ConsultaOcupacional> {
+  const { data } = await api.post<ConsultaOcupacional>('/saude/consultas', payload)
+  return data
+}
+
+export async function concluirConsulta(
+  id: string,
+  payload: ConclusaoConsultaRequest
+): Promise<ConsultaOcupacional> {
+  const { data } = await api.patch<ConsultaOcupacional>(`/saude/consultas/${id}/concluir`, payload)
+  return data
+}
+
+export async function getAfastamentos(visaoMedica = false): Promise<Afastamento[]> {
+  const { data } = await api.get<Afastamento[]>('/saude/afastamentos', {
+    params: { visaoMedica },
+  })
+  return data
+}
+
+export async function criarAfastamento(payload: AfastamentoRequest): Promise<Afastamento> {
+  const { data } = await api.post<Afastamento>('/saude/afastamentos', payload)
   return data
 }
