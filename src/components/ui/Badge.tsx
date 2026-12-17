@@ -3,18 +3,18 @@ import type { ReactNode } from 'react'
 export type TomSemantico = 'neutro' | 'info' | 'sucesso' | 'alerta' | 'perigo'
 
 const ESTILOS: Record<TomSemantico, string> = {
-  neutro: 'bg-slate-500/10 text-slate-700 ring-slate-500/20',
-  info: 'bg-sky-500/10 text-sky-700 ring-sky-500/20',
-  sucesso: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20',
-  alerta: 'bg-amber-500/10 text-amber-700 ring-amber-500/25',
-  perigo: 'bg-red-500/10 text-red-700 ring-red-500/20',
+  neutro: 'bg-slate-500/10 text-body ring-slate-500/20',
+  info: 'bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300',
+  sucesso: 'bg-mint text-mint-text ring-accent/25',
+  alerta: 'bg-warn-bg text-warn ring-warn/25',
+  perigo: 'bg-risk-bg text-risk ring-risk/25',
 }
 
-/** Badge semântico com fundo translúcido. */
+/** Badge/chip semântico com fundo translúcido. */
 export function Badge({ tom = 'neutro', children }: { tom?: TomSemantico; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${ESTILOS[tom]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${ESTILOS[tom]}`}
     >
       {children}
     </span>
