@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
+  Eye,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
+import { getAcidentes, getErrorMessage, getSetores } from '../services/api'
+import type { Acidente, GravidadeAcidente, Setor, TipoAcidente } from '../services/api'
+import { Badge } from '../components/ui/Badge'
+import { Card } from '../components/ui/Card'
+import { IconBox } from '../components/ui/IconBox'
+import { Skeleton } from '../components/ui/Skeleton'
+import { ModalNovoAcidente } from '../components/acidentes/ModalNovoAcidente'
+import { DrawerDetalhesAcidente } from '../components/acidentes/DrawerDetalhesAcidente'
+import {
+  GRAVIDADE_ACIDENTE_LABEL,
+  GRAVIDADE_ACIDENTE_TOM,
+  STATUS_ACIDENTE_LABEL,
+  STATUS_ACIDENTE_TOM,
+  TIPO_ACIDENTE_LABEL,
+  TIPO_ACIDENTE_TOM,
+  formatarDataHoraBr,
+} from '../utils/acidentes'
+import { formatarNumero } from '../utils/dashboard'
+
+export default function Acidentes() {
+  const [acidentes, setAcidentes] = useState<Acidente[]>([])
+  const [setores, setSetores] = useState<Setor[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState<string | null>(null)
+
+  // Filtros
+  const [busca, setBusca] = useState('')
+  const [tipoFiltro, setTipoFiltro] = useState<'' | TipoAcidente>('')
+  const [gravidadeFiltro, setGravidadeFiltro] = useState<'' | GravidadeAcidente>('')
+  const [setorFiltro, setSetorFiltro] = useState('')
+
+  // Modais e notificações
+  const [modalAberto, setModalAberto] = useState(false)
+  const [selecionado, setSelecionado] = useState<Acidente | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const carregarOcorrencias = useCallback(async () => {
+    setCarregando(true)
+    setErro(null)
+    try {
+      const lista = await getAcidentes()
+      // Ordena do mais recente para o mais antigo
+      const ordenada = [...lista].sort((a, b) => b.dataHoraOcorrencia.localeCompare(a.dataHoraOcorrencia))
+      setAcidentes(ordenada)
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    } finally {
+      setCarregando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void carregarOcorrencias()
+  }, [carregarOcorrencias])
+
+  useEffect(() => {
+    void getSetores()
+      .then(setSetores)
+      .catch(() => {
+        // Falha auxiliar de setores não bloqueia a listagem principal
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const resumo = useMemo(() => {
+    const graves = acidentes.filter((a) => a.gravidade === 'WITH_LEAVE' || a.gravidade === 'FATAL').length
+    const quaseAcidentes = acidentes.filter((a) => a.tipoAcidente === 'NEAR_MISS').length
+    const abertos = acidentes.filter((a) => a.status !== 'CLOSED').length
+    const comCat = acidentes.filter((a) => Boolean(a.numeroCat)).length
+    return { graves, quaseAcidentes, abertos, comCat }
+  }, [acidentes])
+
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return acidentes.filter((a) => {
+      if (tipoFiltro && a.tipoAcidente !== tipoFiltro) return false
+      if (gravidadeFiltro && a.gravidade !== gravidadeFiltro) return false
+      if (setorFiltro && a.setorOcorrenciaId !== setorFiltro) return false
+      if (!termo) return true
+      return (
+        a.descricao.toLowerCase().includes(termo) ||
+        a.nomeColaborador.toLowerCase().includes(termo) ||
+        a.matriculaColaborador.toLowerCase().includes(termo) ||
+        (a.numeroCat ?? '').toLowerCase().includes(termo) ||
+        a.numeroProtocolo.toLowerCase().includes(termo)
+      )
+    })
+  }, [acidentes, busca, tipoFiltro, gravidadeFiltro, setorFiltro])
+
+  const temFiltroAtivo = Boolean(busca.trim() || tipoFiltro || gravidadeFiltro || setorFiltro)
+
+  const limparFiltros = () => {
+    setBusca('')
+    setTipoFiltro('')
+    setGravidadeFiltro('')
+    setSetorFiltro('')
+  }
+
+  const aoRegistrarSucesso = (criado: Acidente) => {
+    setToast(`Ocorrência ${criado.numeroProtocolo} registrada com sucesso.`)
+    void carregarOcorrencias()
+  }
+
+  const aoAtualizarInvestigacao = (atualizado: Acidente) => {
+    setSelecionado(atualizado)
+    setToast(`Investigação de ${atualizado.numeroProtocolo} atualizada com sucesso.`)
+    void carregarOcorrencias()
+  }
+
+  const inputCls =
+    'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            role="status"
+            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Fechar notificação"
+              className="ml-2 text-muted hover:text-main"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Header & Ação */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-tight text-main">Acidentes e Ocorrências</h1>
+          <p className="mt-0.5 text-sm text-body">
+            Registro, acompanhamento de CAT, gravidade e análise de causas
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModalAberto(true)}
+          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+        >
+          <Plus className="h-4 w-4" />
+          Registrar Acidente
+        </button>
+      </div>
+
+      {/* Cards de resumo */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {carregando ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={ClipboardList} cor="sky" />
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
+                  Ocorrências Registradas
+                </p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                  {formatarNumero(acidentes.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
+                {formatarNumero(resumo.comCat)} CAT(s) emitida(s)
+              </p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={ShieldAlert} cor="red" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Com Afastamento / Fatais</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.graves)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Ocorrências críticas no histórico</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={ShieldCheck} cor="emerald" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Quase-Acidentes</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.quaseAcidentes)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Alertas preventivos reportados</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={AlertTriangle} cor="amber" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Investigação / Plano Aberto</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.abertos)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Pendentes de encerramento</p>
+            </Card>
+          </>
+        )}
+      </div>
+
+      {/* Barra de Busca e Filtros */}
+      <Card className="min-w-0 p-4">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <div className="relative lg:col-span-4">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por descrição, colaborador ou nº da CAT..."
+              aria-label="Buscar por descrição, colaborador ou nº da CAT"
+              className={`${inputCls} pr-9 pl-10`}
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => setBusca('')}
+                aria-label="Limpar busca"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-card hover:text-main"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={tipoFiltro}
+              onChange={(e) => setTipoFiltro(e.target.value as '' | TipoAcidente)}
+              aria-label="Filtrar por tipo de acidente"
+              className={inputCls}
+            >
+              <option value="">Todos os tipos</option>
+              <option value="TYPICAL">Típico</option>
+              <option value="COMMUTE">Trajeto</option>
+              <option value="NEAR_MISS">Quase-Acidente</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={gravidadeFiltro}
+              onChange={(e) => setGravidadeFiltro(e.target.value as '' | GravidadeAcidente)}
+              aria-label="Filtrar por gravidade"
+              className={inputCls}
+            >
+              <option value="">Todas as gravidades</option>
+              <option value="WITHOUT_LEAVE">Sem Afastamento</option>
+              <option value="WITH_LEAVE">Com Afastamento</option>
+              <option value="FATAL">Fatal</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={setorFiltro}
+              onChange={(e) => setSetorFiltro(e.target.value)}
+              aria-label="Filtrar por setor"
+              className={inputCls}
+            >
+              <option value="">Todos os setores</option>
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-end lg:col-span-2">
+            <button
+              type="button"
+              onClick={limparFiltros}
+              disabled={!temFiltroAtivo}
+              className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+          <span className="tabular-nums">
+            Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
+            <strong className="font-semibold text-main">{formatarNumero(acidentes.length)}</strong> ocorrência(s)
+          </span>
+          {temFiltroAtivo && <span className="text-accent">Filtros ativos</span>}
+        </div>
+      </Card>
+
+      {/* Alerta de erro */}
+      {erro && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk"
+        >
+          <span>{erro}</span>
+          <button
+            type="button"
+            onClick={() => void carregarOcorrencias()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {/* Tabela de Ocorrências */}
+      <Card className="min-w-0 overflow-hidden p-0">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-subcard/60">
+                {[
+                  'Data / Hora',
+                  'Colaborador',
+                  'Setor',
+                  'Tipo',
+                  'Gravidade',
+                  'Parte do Corpo',
+                  'CAT',
+                  'Ação',
+                ].map((col) => (
+                  <th
+                    key={col}
+                    className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
+                      col === 'Ação' ? 'text-right' : ''
+                    }`}
+                  >
+                    {col}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {carregando &&
+                Array.from({ length: 5 }, (_, i) => (
+                  <tr key={i} className="border-b border-line last:border-b-0">
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="mt-1.5 h-3 w-24" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="mt-1.5 h-3 w-20" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-28 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-24" />
+                    </td>
+                    <td className="px-4 py-4 text-right">
+                      <Skeleton className="ml-auto h-7 w-24 rounded-full" />
+                    </td>
+                  </tr>
+                ))}
+
+              {!carregando && !erro && filtrados.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="px-5 py-14 text-center">
+                    <div className="flex flex-col items-center gap-2 text-muted">
+                      <AlertTriangle className="h-8 w-8 opacity-50" />
+                      <p className="text-sm font-medium">Nenhuma ocorrência encontrada</p>
+                      {temFiltroAtivo && (
+                        <button
+                          type="button"
+                          onClick={limparFiltros}
+                          className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+
+              {!carregando &&
+                filtrados.map((item) => (
+                  <tr
+                    key={item.id}
+                    onClick={() => setSelecionado(item)}
+                    className="cursor-pointer border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
+                  >
+                    <td className="px-4 py-3.5 tabular-nums">
+                      <p className="text-sm font-semibold text-main">
+                        {formatarDataHoraBr(item.dataHoraOcorrencia)}
+                      </p>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] text-muted">{item.numeroProtocolo}</span>
+                        <Badge tom={STATUS_ACIDENTE_TOM[item.status]}>{STATUS_ACIDENTE_LABEL[item.status]}</Badge>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="text-sm font-semibold text-main">{item.nomeColaborador}</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">{item.matriculaColaborador}</p>
+                    </td>
+                    <td className="px-4 py-3.5 text-sm text-body">{item.nomeSetorOcorrencia}</td>
+                    <td className="px-4 py-3.5">
+                      <Badge tom={TIPO_ACIDENTE_TOM[item.tipoAcidente]}>
+                        {TIPO_ACIDENTE_LABEL[item.tipoAcidente]}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Badge tom={GRAVIDADE_ACIDENTE_TOM[item.gravidade]}>
+                        {GRAVIDADE_ACIDENTE_LABEL[item.gravidade]}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3.5 text-sm text-body">{item.parteCorpoAtingida ?? '—'}</td>
+                    <td className="px-4 py-3.5">
+                      {item.numeroCat ? (
+                        <span className="inline-flex rounded-lg bg-subcard px-2.5 py-1 font-mono text-xs font-semibold text-main tabular-nums">
+                          {item.numeroCat}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelecionado(item)
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Ver detalhes
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Modais */}
+      <ModalNovoAcidente
+        aberto={modalAberto}
+        setores={setores}
+        onFechar={() => setModalAberto(false)}
+        onSucesso={aoRegistrarSucesso}
+      />
+
+      <DrawerDetalhesAcidente
+        acidente={selecionado}
+        onFechar={() => setSelecionado(null)}
+        onAtualizado={aoAtualizarInvestigacao}
+      />
+    </div>
+  )
+}

@@ -1,5 +1,8 @@
 import axios, { isAxiosError } from 'axios'
 import type {
+  Acidente,
+  AcidenteRequest,
+  AnaliseHolisticaRequest,
   Colaborador,
   ColaboradorRequest,
   ColaboradorUpdateRequest,
@@ -11,6 +14,7 @@ import type {
   EpiRequest,
   Page,
   PaginacaoParams,
+  ParteCorpo,
   ProblemDetail,
   Setor,
 } from '../types/api'
@@ -103,5 +107,26 @@ export async function registrarEntregaEpi(payload: EntregaEpiRequest): Promise<E
 
 export async function getEntregasEpiVencendo(dias = 15): Promise<EntregaEpi[]> {
   const { data } = await api.get<EntregaEpi[]>('/entregas-epi/vencendo', { params: { dias } })
+  return data
+}
+
+// ---------- Acidentes ----------
+export async function getPartesCorpo(): Promise<ParteCorpo[]> {
+  const { data } = await api.get<ParteCorpo[]>('/partes-corpo')
+  return data
+}
+
+export async function getAcidentes(): Promise<Acidente[]> {
+  const { data } = await api.get<Acidente[]>('/acidentes')
+  return data
+}
+
+export async function criarAcidente(payload: AcidenteRequest): Promise<Acidente> {
+  const { data } = await api.post<Acidente>('/acidentes', payload)
+  return data
+}
+
+export async function salvarAnaliseHolistica(id: string, payload: AnaliseHolisticaRequest): Promise<Acidente> {
+  const { data } = await api.patch<Acidente>(`/acidentes/${id}/analise-holistica`, payload)
   return data
 }

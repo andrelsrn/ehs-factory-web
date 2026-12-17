@@ -125,6 +125,33 @@ export interface ParteCorpo {
   grupoAnatomico: string
 }
 
+export interface AnaliseHolistica {
+  categoriaCausaRaiz: string
+  cincoPorques: string[]
+  ishikawa: Record<string, string>
+  resumoAcoesCorretivas: string
+}
+
+export interface Acidente {
+  id: string
+  numeroProtocolo: string
+  colaboradorId: string
+  nomeColaborador: string
+  matriculaColaborador: string
+  setorOcorrenciaId: string
+  nomeSetorOcorrencia: string
+  dataHoraOcorrencia: string
+  diasCasaNoAcidente: number
+  tipoAcidente: TipoAcidente
+  gravidade: GravidadeAcidente
+  parteCorpoAtingida: string | null
+  grupoAnatomico: string | null
+  numeroCat: string | null
+  descricao: string
+  analiseHolistica: AnaliseHolistica | null
+  status: StatusAcidente
+}
+
 export interface AcidenteRequest {
   colaboradorId: string
   setorOcorrenciaId: string

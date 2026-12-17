@@ -23,7 +23,8 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 
 ## 3. Acidentes (`/partes-corpo` e `/acidentes`)
 - `GET /partes-corpo` -> `Array<{ id, codigoEsocial, nome, grupoAnatomico }>`
-- `POST /acidentes` -> `{ colaboradorId, setorOcorrenciaId, dataHoraOcorrencia (ISO-8601), tipoAcidente, gravidade, parteCorpoId?, numeroCat?, descricao }`
+- `GET /acidentes` -> `Array<{ id, numeroProtocolo, colaboradorId, nomeColaborador, matriculaColaborador, setorOcorrenciaId, nomeSetorOcorrencia, dataHoraOcorrencia, diasCasaNoAcidente, tipoAcidente, gravidade, parteCorpoAtingida, grupoAnatomico, numeroCat, descricao, analiseHolistica, status }>` (obs.: não há `GET /acidentes/{id}`; o array já traz o objeto completo)
+- `POST /acidentes` -> `{ colaboradorId, setorOcorrenciaId, dataHoraOcorrencia (YYYY-MM-DDTHH:mm:ss), tipoAcidente, gravidade, parteCorpoId?, numeroCat?, descricao }`
 - `PATCH /acidentes/{id}/analise-holistica` -> `{ categoriaCausaRaiz, cincoPorques: string[], ishikawa: Record<string, string>, resumoAcoesCorretivas, novoStatus? }`
 - Enums:
   - `TipoAcidente`: `TYPICAL` | `COMMUTE` | `NEAR_MISS`
