@@ -1,5 +1,14 @@
 import axios, { isAxiosError } from 'axios'
-import type { DashboardFiltros, DashboardResponse, ProblemDetail } from '../types/api'
+import type {
+  Colaborador,
+  ColaboradorRequest,
+  DashboardFiltros,
+  DashboardResponse,
+  Page,
+  PaginacaoParams,
+  ProblemDetail,
+  Setor,
+} from '../types/api'
 
 export * from '../types/api'
 
@@ -27,10 +36,41 @@ export function getErrorMessage(error: unknown): string {
   return 'Ocorreu um erro inesperado.'
 }
 
+/** Extrai erros de validação por campo retornados pelo backend, se presentes. */
+export function getFieldErrors(error: unknown): Record<string, string> {
+  if (!isAxiosError<ProblemDetail>(error)) return {}
+  const data = error.response?.data
+  if (data?.errors && typeof data.errors === 'object') return data.errors
+  if (data?.fields && typeof data.fields === 'object') return data.fields
+  return {}
+}
+
+// ---------- Dashboard ----------
 export async function getDashboard(filtros: DashboardFiltros = {}): Promise<DashboardResponse> {
   const params: DashboardFiltros = {}
   if (filtros.dataInicio) params.dataInicio = filtros.dataInicio
   if (filtros.dataFim) params.dataFim = filtros.dataFim
   const { data } = await api.get<DashboardResponse>('/dashboard', { params })
+  return data
+}
+
+// ---------- RH ----------
+export async function getSetores(): Promise<Setor[]> {
+  const { data } = await api.get<Setor[]>('/setores')
+  return data
+}
+
+export async function getColaboradores(params: PaginacaoParams = {}): Promise<Page<Colaborador>> {
+  const { data } = await api.get<Page<Colaborador>>('/colaboradores', { params })
+  return data
+}
+
+export async function getColaboradorPorId(id: string): Promise<Colaborador> {
+  const { data } = await api.get<Colaborador>(`/colaboradores/${id}`)
+  return data
+}
+
+export async function criarColaborador(payload: ColaboradorRequest): Promise<Colaborador> {
+  const { data } = await api.post<Colaborador>('/colaboradores', payload)
   return data
 }

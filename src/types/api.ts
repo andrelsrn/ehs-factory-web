@@ -9,6 +9,11 @@ export interface Page<T> {
   size?: number
 }
 
+export interface PaginacaoParams {
+  page?: number
+  size?: number
+}
+
 /** ProblemDetail (RFC 7807) retornado pelo Spring Boot */
 export interface ProblemDetail {
   type?: string
@@ -16,6 +21,8 @@ export interface ProblemDetail {
   status?: number
   detail?: string
   instance?: string
+  errors?: Record<string, string>
+  fields?: Record<string, string>
 }
 
 // ---------- RH ----------
