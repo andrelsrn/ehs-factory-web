@@ -10,11 +10,11 @@ import {
   LayoutDashboard,
   Lightbulb,
   Moon,
-  ShieldCheck,
   Sun,
   Users,
 } from 'lucide-react'
 import { useTheme } from '../theme/theme'
+import { OrbisMark } from './ui/OrbisLogo'
 
 interface ItemMenu {
   to: string
@@ -32,7 +32,7 @@ const itens: ItemMenu[] = [
 ]
 
 // Usuário logado (placeholder até existir autenticação JWT)
-const USUARIO = { nome: 'André Silva', detalhe: 'Planta 01 · T1', iniciais: 'AS' }
+const USUARIO = { nome: 'André Silva', detalhe: 'Eng. Segurança', iniciais: 'AS' }
 
 function Rotulo({ aberto, children }: { aberto: boolean; children: string }) {
   return (
@@ -78,15 +78,11 @@ function Sidebar() {
       className="sticky top-5 flex h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-line bg-card p-2.5 shadow-card"
     >
       {/* Marca + toggle */}
-      <div className={`flex items-center gap-2 border-b border-line pb-2.5 ${aberto ? 'justify-between pl-1' : 'justify-center'}`}>
-        {aberto && (
-          <span className="flex items-center gap-2 text-sm font-extrabold tracking-tight text-main">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-accent/40 bg-[#0F172A] text-[#BFDBFE]">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-            EHS Factory
-          </span>
-        )}
+      <div className={`flex border-b border-line pb-2.5 ${aberto ? 'items-center justify-between pl-1' : 'flex-col items-center gap-2.5'}`}>
+        <span className="flex items-center gap-2 text-xl font-bold tracking-tight text-main" title="Orbis">
+          <OrbisMark className="h-8 w-8 shrink-0" />
+          {aberto && 'Orbis'}
+        </span>
         <button
           type="button"
           onClick={() => setAberto((v) => !v)}
@@ -134,7 +130,7 @@ function Sidebar() {
             aberto ? 'justify-start px-2.5 py-2' : 'justify-center p-1.5'
           }`}
         >
-          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-accent/45 bg-[#0F2E24] text-xs font-bold text-[#BBF7D0]">
+          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-accent/45 bg-brand text-xs font-bold text-white">
             {USUARIO.iniciais}
           </div>
           {aberto && (

@@ -130,7 +130,7 @@ function montarKpis(k: KpisGerais): CartaoKpi[] {
     {
       titulo: 'Kaizens & Saúde',
       valor: k.kaizensImplantados,
-      subtitulo: `${n(k.totalDiasPerdidosAfastamento)} dias perdidos · ${n(k.encaminhamentosInss)} encaminhamento(s) INSS`,
+      subtitulo: `${n(k.totalDiasPerdidosAfastamento)} dias perdidos · ${n(k.encaminhamentosInss)} INSS`,
       icon: Lightbulb,
       cor: 'emerald',
     },
@@ -172,7 +172,7 @@ export default function Dashboard() {
   const pontosTempoCasa = paraGrafico(dados?.acidentesPorTempoCasa ?? [])
   const totalTempoCasa = pontosTempoCasa.reduce((soma, p) => soma + p.total, 0)
   const inputCls =
-    'mt-1 block rounded-xl border border-line bg-card px-3 py-2 text-sm font-mono tabular-nums text-main outline-none focus:border-accent focus:ring-2 focus:ring-accent/20'
+    'mt-1 block rounded-xl border border-line bg-card px-3 py-2 text-sm tabular-nums text-main outline-none focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   return (
     <div className="flex flex-col gap-5">
@@ -238,7 +238,7 @@ export default function Dashboard() {
                 <p className={`mt-3 text-[12.5px] font-semibold ${destaque ? 'text-[var(--featured-label)]' : 'text-body'}`}>
                   {kpi.titulo}
                 </p>
-                <p className={`mt-1 font-mono text-[30px] font-extrabold tracking-tight tabular-nums ${destaque ? 'text-white' : 'text-main'}`}>
+                <p className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${destaque ? 'text-white' : 'text-main'}`}>
                   {formatarNumero(kpi.valor)}
                 </p>
                 <p className={`mt-1 text-xs ${destaque ? 'text-[var(--featured-label)]' : 'text-muted'}`}>{kpi.subtitulo}</p>
@@ -295,8 +295,8 @@ export default function Dashboard() {
                         style={{ background: cores.paleta[i % cores.paleta.length] }} />
                       {p.nome}
                     </td>
-                    <td className="px-2.5 py-3 font-mono text-[13px] text-body tabular-nums">{p.total}</td>
-                    <td className="px-2.5 py-3 font-mono text-[13px] text-body tabular-nums">
+                    <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">{p.total}</td>
+                    <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
                       {totalTempoCasa > 0 ? ((p.total / totalTempoCasa) * 100).toFixed(1) : '0.0'}%
                     </td>
                   </tr>

@@ -5,8 +5,8 @@ export type CorIcone = 'emerald' | 'amber' | 'sky' | 'red' | 'slate'
 const FUNDOS: Record<CorIcone, string> = {
   emerald: 'bg-emerald-500/15 text-emerald-500',
   amber: 'bg-amber-500/15 text-amber-500',
-  sky: 'bg-sky-500/15 text-sky-500',
-  red: 'bg-rose-500/15 text-rose-500',
+  sky: 'bg-sky-400/15 text-sky-400',
+  red: 'bg-red-500/15 text-red-500',
   slate: 'bg-slate-500/15 text-slate-500',
 }
 

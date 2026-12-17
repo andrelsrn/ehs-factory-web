@@ -3,85 +3,86 @@
 /* O modo escuro é controlado por [data-theme="dark"] no <html> */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ================= TEMA CLARO (Azul) ================= */
+/* ================= ORBIS — TEMA CLARO (padrão) ================= */
 :root {
-  --bg-page: #f4f7fb;
+  --bg-page: #f8fafc;
   --bg-card: #ffffff;
-  --bg-subcard: #f8fafc;
+  --bg-subcard: #f1f5f9;
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
-  --sh-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --sh-hover: 0 12px 28px rgba(15, 23, 42, 0.1);
+  --sh-card: 0 1px 2px rgba(11, 37, 69, 0.05);
+  --sh-hover: 0 12px 28px rgba(11, 37, 69, 0.1);
 
-  --anchor: #2563eb;
+  --brand: #0b2545; /* primária / âncora */
+  --anchor: #0b2545; /* ação primária: menu ativo, botões */
   --anchor-text: #ffffff;
-  --accent: #2563eb;
-  --mint: #eff6ff;
-  --mint-text: #1d4ed8;
-  --text-main: #0f172a;
+  --accent: #38bdf8; /* clínico */
+  --success: #10b981; /* saúde & segurança / prevenção */
+  --mint: rgba(16, 185, 129, 0.12);
+  --mint-text: #047857;
+  --text-main: #0b2545;
   --text-slate: #475569;
   --text-muted: #64748b;
 
-  --featured-bg: linear-gradient(145deg, #0f172a 0%, #1e3a8a 100%);
-  --featured-border: #1e3a8a;
-  --featured-label: #bfdbfe;
+  --featured-bg: #0b2545;
+  --featured-border: #0b2545;
+  --featured-label: #bae6fd;
   --featured-val: #ffffff;
-  --featured-chip-bg: #dbeafe;
-  --featured-chip-text: #1e3a8a;
 
-  --risk: #e11d48;
-  --risk-bg: #ffe4e6;
-  --warn: #d97706;
-  --warn-bg: #fef3c7;
-  --stripe-bg: #e2e8f0;
+  --risk: #ef4444;
+  --risk-bg: rgba(239, 68, 68, 0.1);
+  --warn: #b45309; /* texto âmbar legível; ícones/gráficos usam #F59E0B */
+  --warn-bg: rgba(245, 158, 11, 0.14);
+
+  --logo-ring: #0b2545;
 }
 
-/* ================= TEMA ESCURO (grafite azulado) ================= */
+/* ================= ORBIS — TEMA ESCURO ================= */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-page: #090d16;
-  --bg-card: #111827;
-  --bg-subcard: #172033;
+  --bg-page: #061326;
+  --bg-card: #0b2545;
+  --bg-subcard: #102f56;
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --sh-card: 0 10px 28px rgba(0, 0, 0, 0.4);
-  --sh-hover: 0 16px 34px rgba(0, 0, 0, 0.55);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --sh-card: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --sh-hover: 0 16px 34px rgba(0, 0, 0, 0.5);
 
-  --anchor: #3b82f6;
-  --anchor-text: #ffffff;
-  --accent: #3b82f6;
-  --mint: rgba(59, 130, 246, 0.15);
-  --mint-text: #93c5fd;
+  --anchor: #38bdf8;
+  --anchor-text: #061326;
+  --accent: #38bdf8;
+  --mint: rgba(16, 185, 129, 0.16);
+  --mint-text: #6ee7b7;
   --text-main: #f1f5f9;
-  --text-slate: #94a3b8;
-  --text-muted: #64748b;
+  --text-slate: #a9bbd1;
+  --text-muted: #7b92ad;
 
-  --featured-bg: linear-gradient(145deg, #0f172a 0%, #1e3a8a 100%);
-  --featured-border: rgba(59, 130, 246, 0.4);
-  --featured-label: #bfdbfe;
+  --featured-bg: linear-gradient(145deg, #102f56 0%, #0b2545 100%);
+  --featured-border: rgba(56, 189, 248, 0.4);
+  --featured-label: #bae6fd;
   --featured-val: #ffffff;
-  --featured-chip-bg: rgba(59, 130, 246, 0.2);
-  --featured-chip-text: #dbeafe;
 
-  --risk: #fb7185;
-  --risk-bg: rgba(244, 63, 94, 0.14);
-  --warn: #fbbf24;
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --stripe-bg: rgba(255, 255, 255, 0.07);
+  --risk: #ef4444;
+  --risk-bg: rgba(239, 68, 68, 0.16);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+
+  --logo-ring: #ffffff;
 }
 
 @theme inline {
-  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
 
   --color-page: var(--bg-page);
   --color-card: var(--bg-card);
   --color-subcard: var(--bg-subcard);
   --color-line: var(--border-subtle);
   --color-line-strong: var(--border-strong);
+  --color-brand: var(--brand);
   --color-anchor: var(--anchor);
   --color-anchor-text: var(--anchor-text);
   --color-accent: var(--accent);
+  --color-success: var(--success);
   --color-mint: var(--mint);
   --color-mint-text: var(--mint-text);
   --color-main: var(--text-main);
@@ -91,7 +92,6 @@
   --color-risk-bg: var(--risk-bg);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
-  --color-stripe: var(--stripe-bg);
 
   --shadow-card: var(--sh-card);
   --shadow-hover: var(--sh-hover);
