@@ -1,0 +1,51 @@
+import type { Epi, MotivoEntregaEpi } from '../types/api'
+import type { TomSemantico } from '../components/ui/Badge'
+
+export const MOTIVO_ENTREGA_LABEL: Record<MotivoEntregaEpi, string> = {
+  ADMISSION: 'Admissão',
+  PERIODIC_REPLACEMENT: 'Troca Periódica',
+  DAMAGE: 'Dano / Desgaste',
+  LOSS: 'Extravio / Perda',
+}
+
+export const MOTIVOS_ENTREGA_OPCOES: ReadonlyArray<{ valor: MotivoEntregaEpi; rotulo: string }> = [
+  { valor: 'ADMISSION', rotulo: 'Admissão' },
+  { valor: 'PERIODIC_REPLACEMENT', rotulo: 'Troca Periódica' },
+  { valor: 'DAMAGE', rotulo: 'Dano / Desgaste' },
+  { valor: 'LOSS', rotulo: 'Extravio / Perda' },
+]
+
+/** Calcula a diferença em dias inteiros entre hoje (data local) e uma data YYYY-MM-DD. */
+export function diasAteData(dataIso: string | null | undefined): number | null {
+  if (!dataIso) return null
+  const [ano, mes, dia] = dataIso.slice(0, 10).split('-').map(Number)
+  if (!ano || !mes || !dia) return null
+
+  const agora = new Date()
+  const hojeUtc = Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())
+  const alvoUtc = Date.UTC(ano, mes - 1, dia)
+  return Math.round((alvoUtc - hojeUtc) / 86_400_000)
+}
+
+export function avaliarValidadeCa(epi: Epi): { rotulo: string; tom: TomSemantico; vencidoOuProximo: boolean } {
+  const dias = diasAteData(epi.validadeCa)
+  if (epi.caVencido || (dias !== null && dias < 0)) {
+    return { rotulo: 'CA Vencido', tom: 'perigo', vencidoOuProximo: true }
+  }
+  if (dias !== null && dias <= 30) {
+    return {
+      rotulo: dias === 0 ? 'Vence hoje' : `Vence em ${dias}d`,
+      tom: 'alerta',
+      vencidoOuProximo: true,
+    }
+  }
+  return { rotulo: 'CA Válido', tom: 'sucesso', vencidoOuProximo: false }
+}
+
+export function avaliarPrazoTroca(dataPrevistaTroca: string): { rotulo: string; tom: TomSemantico } {
+  const dias = diasAteData(dataPrevistaTroca)
+  if (dias === null) return { rotulo: '—', tom: 'neutro' }
+  if (dias < 0) return { rotulo: `Atrasado ${Math.abs(dias)}d`, tom: 'perigo' }
+  if (dias === 0) return { rotulo: 'Trocar hoje', tom: 'perigo' }
+  return { rotulo: `Em ${dias}d`, tom: 'alerta' }
+}

@@ -18,7 +18,7 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 - `GET /epis` -> `Array<{ id, nome, numeroCa, validadeCa, vidaUtilDias, quantidadeEstoque, caVencido }>`
 - `POST /epis` -> `{ nome, numeroCa, validadeCa (YYYY-MM-DD), vidaUtilDias, quantidadeEstoque }`
 - `POST /entregas-epi` -> `{ colaboradorId, epiId, quantidade, motivoEntrega, tokenAssinaturaColaborador }`
-- `GET /entregas-epi/vencendo?dias=15` -> Lista entregas próximas da troca.
+- `GET /entregas-epi/vencendo?dias=15` -> `Array<{ id, colaboradorId, nomeColaborador, matriculaColaborador, epiId, nomeEpi, numeroCa, quantidade, dataEntrega, dataPrevistaTroca, motivoEntrega, hashAssinaturaDigital }>`
 - Enum `MotivoEntregaEpi`: `ADMISSION` | `PERIODIC_REPLACEMENT` | `DAMAGE` | `LOSS`
 
 ## 3. Acidentes (`/partes-corpo` e `/acidentes`)

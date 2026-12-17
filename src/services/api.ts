@@ -5,6 +5,10 @@ import type {
   ColaboradorUpdateRequest,
   DashboardFiltros,
   DashboardResponse,
+  EntregaEpi,
+  EntregaEpiRequest,
+  Epi,
+  EpiRequest,
   Page,
   PaginacaoParams,
   ProblemDetail,
@@ -78,5 +82,26 @@ export async function criarColaborador(payload: ColaboradorRequest): Promise<Col
 
 export async function atualizarColaborador(id: string, payload: ColaboradorUpdateRequest): Promise<Colaborador> {
   const { data } = await api.put<Colaborador>(`/colaboradores/${id}`, payload)
+  return data
+}
+
+// ---------- EPIs ----------
+export async function getEpis(): Promise<Epi[]> {
+  const { data } = await api.get<Epi[]>('/epis')
+  return data
+}
+
+export async function criarEpi(payload: EpiRequest): Promise<Epi> {
+  const { data } = await api.post<Epi>('/epis', payload)
+  return data
+}
+
+export async function registrarEntregaEpi(payload: EntregaEpiRequest): Promise<EntregaEpi> {
+  const { data } = await api.post<EntregaEpi>('/entregas-epi', payload)
+  return data
+}
+
+export async function getEntregasEpiVencendo(dias = 15): Promise<EntregaEpi[]> {
+  const { data } = await api.get<EntregaEpi[]>('/entregas-epi/vencendo', { params: { dias } })
   return data
 }

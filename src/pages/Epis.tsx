@@ -1,0 +1,600 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  AlertTriangle,
+  Boxes,
+  CalendarClock,
+  CheckCircle2,
+  FileSignature,
+  HardHat,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
+import { getEntregasEpiVencendo, getEpis, getErrorMessage } from '../services/api'
+import type { EntregaEpi, Epi } from '../services/api'
+import { Badge } from '../components/ui/Badge'
+import { Card, CardHeader } from '../components/ui/Card'
+import { IconBox } from '../components/ui/IconBox'
+import { Skeleton } from '../components/ui/Skeleton'
+import { ModalNovoEpi } from '../components/epis/ModalNovoEpi'
+import { ModalEntregaEpi } from '../components/epis/ModalEntregaEpi'
+import { MOTIVO_ENTREGA_LABEL, avaliarPrazoTroca, avaliarValidadeCa } from '../utils/epis'
+import { formatarDataBr } from '../utils/colaboradores'
+import { formatarNumero } from '../utils/dashboard'
+
+type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_ALERTA' | 'ESTOQUE_BAIXO'
+
+export default function Epis() {
+  const [epis, setEpis] = useState<Epi[]>([])
+  const [carregandoEpis, setCarregandoEpis] = useState(true)
+  const [erroEpis, setErroEpis] = useState<string | null>(null)
+
+  const [diasAlerta, setDiasAlerta] = useState<15 | 30>(15)
+  const [entregasVencendo, setEntregasVencendo] = useState<EntregaEpi[]>([])
+  const [carregandoVencendo, setCarregandoVencendo] = useState(true)
+  const [erroVencendo, setErroVencendo] = useState<string | null>(null)
+
+  // Busca e filtro do catálogo
+  const [busca, setBusca] = useState('')
+  const [filtro, setFiltro] = useState<FiltroCatalogo>('TODOS')
+
+  // Modais e notificações
+  const [modalNovoAberto, setModalNovoAberto] = useState(false)
+  const [modalEntregaAberto, setModalEntregaAberto] = useState(false)
+  const [epiPreSelecionado, setEpiPreSelecionado] = useState('')
+  const [toast, setToast] = useState<string | null>(null)
+
+  const carregarCatalogo = useCallback(async () => {
+    setCarregandoEpis(true)
+    setErroEpis(null)
+    try {
+      setEpis(await getEpis())
+    } catch (e) {
+      setErroEpis(getErrorMessage(e))
+    } finally {
+      setCarregandoEpis(false)
+    }
+  }, [])
+
+  const carregarAlertasTroca = useCallback(async (dias: number) => {
+    setCarregandoVencendo(true)
+    setErroVencendo(null)
+    try {
+      setEntregasVencendo(await getEntregasEpiVencendo(dias))
+    } catch (e) {
+      setErroVencendo(getErrorMessage(e))
+    } finally {
+      setCarregandoVencendo(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void carregarCatalogo()
+  }, [carregarCatalogo])
+
+  useEffect(() => {
+    void carregarAlertasTroca(diasAlerta)
+  }, [diasAlerta, carregarAlertasTroca])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const resumo = useMemo(() => {
+    const totalUnidades = epis.reduce((acc, item) => acc + item.quantidadeEstoque, 0)
+    const semEstoque = epis.filter((item) => item.quantidadeEstoque <= 0).length
+    const casEmAlerta = epis.filter((item) => avaliarValidadeCa(item).vencidoOuProximo).length
+    const casVencidos = epis.filter((item) => avaliarValidadeCa(item).tom === 'perigo').length
+    return { totalUnidades, semEstoque, casEmAlerta, casVencidos }
+  }, [epis])
+
+  const episFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return epis.filter((epi) => {
+      const statusCa = avaliarValidadeCa(epi)
+      if (filtro === 'CA_VALIDO' && statusCa.vencidoOuProximo) return false
+      if (filtro === 'CA_ALERTA' && !statusCa.vencidoOuProximo) return false
+      if (filtro === 'ESTOQUE_BAIXO' && epi.quantidadeEstoque > 10) return false
+
+      if (!termo) return true
+      return epi.nome.toLowerCase().includes(termo) || epi.numeroCa.toLowerCase().includes(termo)
+    })
+  }, [epis, busca, filtro])
+
+  const temFiltroAtivo = Boolean(busca.trim() || filtro !== 'TODOS')
+
+  const limparFiltros = () => {
+    setBusca('')
+    setFiltro('TODOS')
+  }
+
+  const abrirModalEntrega = (epiId = '') => {
+    setEpiPreSelecionado(epiId)
+    setModalEntregaAberto(true)
+  }
+
+  const aoCriarEpi = (criado: Epi) => {
+    setToast(`EPI "${criado.nome}" (${criado.numeroCa}) cadastrado com sucesso.`)
+    void carregarCatalogo()
+  }
+
+  const aoRegistrarEntrega = (entrega: EntregaEpi) => {
+    setToast(`Entrega de "${entrega.nomeEpi}" registrada para ${entrega.nomeColaborador}.`)
+    void carregarCatalogo()
+    void carregarAlertasTroca(diasAlerta)
+  }
+
+  const inputCls =
+    'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      {/* Toast de sucesso */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            role="status"
+            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Fechar notificação"
+              className="ml-2 text-muted hover:text-main"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Header & Ações */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-tight text-main">Controle de EPIs (NR-06)</h1>
+          <p className="mt-0.5 text-sm text-body">Catálogo, validade de CA, estoque e entregas com assinatura</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => abrirModalEntrega('')}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 text-[13px] font-bold text-main shadow-card transition-colors hover:border-line-strong"
+          >
+            <FileSignature className="h-4 w-4 text-success" />
+            Registrar Entrega
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalNovoAberto(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" />
+            Cadastrar EPI
+          </button>
+        </div>
+      </div>
+
+      {/* Resumo rápido */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {carregandoEpis ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={HardHat} cor="sky" />
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">EPIs no Catálogo</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                  {formatarNumero(epis.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-[var(--featured-label)]">Equipamentos homologados</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={Boxes} cor="emerald" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Unidades em Estoque</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.totalUnidades)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {resumo.semEstoque > 0 ? `${formatarNumero(resumo.semEstoque)} item(ns) sem estoque` : 'Estoque ativo'}
+              </p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={ShieldCheck} cor={resumo.casVencidos > 0 ? 'red' : 'amber'} />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Atenção de CA (30d)</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.casEmAlerta)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {formatarNumero(resumo.casVencidos)} CA(s) vencido(s)
+              </p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={CalendarClock} cor="amber" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">{`Trocas Preventivas (${diasAlerta}d)`}</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {carregandoVencendo ? '—' : formatarNumero(entregasVencendo.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Entregas próximas do vencimento</p>
+            </Card>
+          </>
+        )}
+      </div>
+
+      {/* Barra de Busca e Filtros do Catálogo */}
+      <Card className="min-w-0 p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="relative md:col-span-6">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome do EPI ou número do CA..."
+              aria-label="Buscar por nome do EPI ou número do CA"
+              className={`${inputCls} pr-9 pl-10`}
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => setBusca('')}
+                aria-label="Limpar busca"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-card hover:text-main"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="md:col-span-4">
+            <select
+              value={filtro}
+              onChange={(e) => setFiltro(e.target.value as FiltroCatalogo)}
+              aria-label="Filtrar catálogo de EPIs"
+              className={inputCls}
+            >
+              <option value="TODOS">Todos os EPIs</option>
+              <option value="CA_VALIDO">Somente CA válido</option>
+              <option value="CA_ALERTA">CA vencido ou vencendo em 30d</option>
+              <option value="ESTOQUE_BAIXO">Estoque baixo (≤ 10 un.)</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-end md:col-span-2">
+            <button
+              type="button"
+              onClick={limparFiltros}
+              disabled={!temFiltroAtivo}
+              className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+          <span className="tabular-nums">
+            Exibindo <strong className="font-semibold text-main">{formatarNumero(episFiltrados.length)}</strong> de{' '}
+            <strong className="font-semibold text-main">{formatarNumero(epis.length)}</strong> equipamento(s)
+          </span>
+          {temFiltroAtivo && <span className="text-accent">Filtro ativo no catálogo</span>}
+        </div>
+      </Card>
+
+      {/* Erro ao carregar catálogo */}
+      {erroEpis && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk"
+        >
+          <span>{erroEpis}</span>
+          <button
+            type="button"
+            onClick={() => void carregarCatalogo()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {/* Tabela: Catálogo de EPIs */}
+      <Card className="min-w-0 overflow-hidden p-0">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-subcard/60">
+                {[
+                  'Nome do EPI',
+                  'Nº do CA',
+                  'Validade do CA',
+                  'Vida Útil',
+                  'Estoque Atual',
+                  'Ação',
+                ].map((col) => (
+                  <th
+                    key={col}
+                    className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
+                      col === 'Ação' ? 'text-right' : ''
+                    }`}
+                  >
+                    {col}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {carregandoEpis &&
+                Array.from({ length: 5 }, (_, i) => (
+                  <tr key={i} className="border-b border-line last:border-b-0">
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-4 w-48" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-4 w-24" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-4 w-16" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <Skeleton className="ml-auto h-7 w-24 rounded-full" />
+                    </td>
+                  </tr>
+                ))}
+
+              {!carregandoEpis && !erroEpis && episFiltrados.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-5 py-14 text-center">
+                    <div className="flex flex-col items-center gap-2 text-muted">
+                      <HardHat className="h-8 w-8 opacity-50" />
+                      <p className="text-sm font-medium">Nenhum EPI encontrado</p>
+                      {temFiltroAtivo && (
+                        <button
+                          type="button"
+                          onClick={limparFiltros}
+                          className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+
+              {!carregandoEpis &&
+                episFiltrados.map((epi) => {
+                  const statusCa = avaliarValidadeCa(epi)
+                  const semEstoque = epi.quantidadeEstoque <= 0
+                  const estoqueBaixo = epi.quantidadeEstoque > 0 && epi.quantidadeEstoque <= 10
+
+                  return (
+                    <tr
+                      key={epi.id}
+                      className="border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
+                    >
+                      <td className="px-5 py-3.5">
+                        <p className="text-sm font-semibold text-main">{epi.nome}</p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="inline-flex rounded-lg bg-subcard px-2.5 py-1 font-mono text-xs font-semibold text-main tabular-nums">
+                          {epi.numeroCa}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                          <span className="text-sm font-medium text-main">{formatarDataBr(epi.validadeCa)}</span>
+                          <Badge tom={statusCa.tom}>{statusCa.rotulo}</Badge>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-sm text-body tabular-nums">
+                        {formatarNumero(epi.vidaUtilDias)} dias
+                      </td>
+                      <td className="px-5 py-3.5 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-main">
+                            {formatarNumero(epi.quantidadeEstoque)} un.
+                          </span>
+                          {semEstoque && <Badge tom="perigo">Sem estoque</Badge>}
+                          {estoqueBaixo && <Badge tom="alerta">Estoque baixo</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => abrirModalEntrega(epi.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                        >
+                          <FileSignature className="h-3.5 w-3.5 text-success" />
+                          Entregar
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Alertas de Troca Preventiva NR-06 (/entregas-epi/vencendo) */}
+      <Card className="min-w-0 p-[22px]">
+        <CardHeader
+          titulo="Alertas de Troca Preventiva (NR-06)"
+          subtitulo="Entregas registradas cuja vida útil vence nos próximos dias"
+          extra={
+            <div className="inline-flex rounded-full border border-line bg-subcard p-1 text-xs font-semibold">
+              {([15, 30] as const).map((janela) => (
+                <button
+                  key={janela}
+                  type="button"
+                  onClick={() => setDiasAlerta(janela)}
+                  className={`rounded-full px-3 py-1 transition-colors tabular-nums ${
+                    diasAlerta === janela ? 'bg-card text-main shadow-sm' : 'text-muted hover:text-main'
+                  }`}
+                >
+                  {janela} dias
+                </button>
+              ))}
+            </div>
+          }
+        />
+
+        {erroVencendo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk">
+            <span>{erroVencendo}</span>
+            <button
+              type="button"
+              onClick={() => void carregarAlertasTroca(diasAlerta)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {carregandoVencendo && (
+          <div className="space-y-3">
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </div>
+        )}
+
+        {!carregandoVencendo && !erroVencendo && entregasVencendo.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-2 py-8 text-muted">
+            <AlertTriangle className="h-7 w-7 opacity-45" />
+            <p className="text-sm font-medium">{`Nenhuma troca preventiva pendente nos próximos ${diasAlerta} dias`}</p>
+          </div>
+        )}
+
+        {!carregandoVencendo && !erroVencendo && entregasVencendo.length > 0 && (
+          <div className="min-w-0 overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line">
+                  {[
+                    'Colaborador',
+                    'Equipamento & CA',
+                    'Qtd.',
+                    'Motivo',
+                    'Troca Prevista',
+                    'Assinatura Digital',
+                    'Ação',
+                  ].map((col) => (
+                    <th
+                      key={col}
+                      className={`px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted ${
+                        col === 'Ação' ? 'text-right' : ''
+                      }`}
+                    >
+                      {col}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {entregasVencendo.map((entrega) => {
+                  const prazo = avaliarPrazoTroca(entrega.dataPrevistaTroca)
+                  return (
+                    <tr key={entrega.id} className="border-b border-line last:border-b-0">
+                      <td className="px-3 py-3">
+                        <p className="text-sm font-semibold text-main">{entrega.nomeColaborador}</p>
+                        <p className="font-mono text-xs text-muted tabular-nums">{entrega.matriculaColaborador}</p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="text-sm font-medium text-main">{entrega.nomeEpi}</p>
+                        <p className="font-mono text-xs text-muted tabular-nums">{entrega.numeroCa}</p>
+                      </td>
+                      <td className="px-3 py-3 text-sm font-semibold text-body tabular-nums">
+                        {formatarNumero(entrega.quantidade)}
+                      </td>
+                      <td className="px-3 py-3 text-xs font-medium text-body">
+                        {MOTIVO_ENTREGA_LABEL[entrega.motivoEntrega] ?? entrega.motivoEntrega}
+                      </td>
+                      <td className="px-3 py-3 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-main">
+                            {formatarDataBr(entrega.dataPrevistaTroca)}
+                          </span>
+                          <Badge tom={prazo.tom}>{prazo.rotulo}</Badge>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          title={entrega.hashAssinaturaDigital}
+                          className="inline-flex rounded-lg bg-subcard px-2 py-1 font-mono text-[11px] text-muted tabular-nums"
+                        >
+                          {entrega.hashAssinaturaDigital.slice(0, 12)}…
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => abrirModalEntrega(entrega.epiId)}
+                          className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                        >
+                          Substituir
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Modais */}
+      <ModalNovoEpi
+        aberto={modalNovoAberto}
+        onFechar={() => setModalNovoAberto(false)}
+        onSucesso={aoCriarEpi}
+      />
+
+      <ModalEntregaEpi
+        aberto={modalEntregaAberto}
+        epis={epis}
+        epiInicialId={epiPreSelecionado}
+        onFechar={() => setModalEntregaAberto(false)}
+        onSucesso={aoRegistrarEntrega}
+      />
+    </div>
+  )
+}

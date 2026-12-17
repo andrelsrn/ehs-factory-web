@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import Colaboradores from './pages/Colaboradores'
 import Dashboard from './pages/Dashboard'
 import EmConstrucao from './pages/EmConstrucao'
+import Epis from './pages/Epis'
 
 export default function App() {
   return (
@@ -11,7 +12,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="colaboradores" element={<Colaboradores />} />
-          <Route path="epis" element={<EmConstrucao titulo="Controle de EPIs" />} />
+          <Route path="epis" element={<Epis />} />
           <Route path="acidentes" element={<EmConstrucao titulo="Acidentes" />} />
           <Route path="kaizens" element={<EmConstrucao titulo="Kaizens" />} />
           <Route path="saude" element={<EmConstrucao titulo="Saúde Ocupacional" />} />

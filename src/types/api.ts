@@ -78,6 +78,8 @@ export interface Epi {
   vidaUtilDias: number
   quantidadeEstoque: number
   caVencido: boolean
+  criadoEm?: string | null
+  atualizadoEm?: string | null
 }
 
 export interface EpiRequest {
@@ -86,6 +88,21 @@ export interface EpiRequest {
   validadeCa: string
   vidaUtilDias: number
   quantidadeEstoque: number
+}
+
+export interface EntregaEpi {
+  id: string
+  colaboradorId: string
+  nomeColaborador: string
+  matriculaColaborador: string
+  epiId: string
+  nomeEpi: string
+  numeroCa: string
+  quantidade: number
+  dataEntrega: string
+  dataPrevistaTroca: string
+  motivoEntrega: MotivoEntregaEpi
+  hashAssinaturaDigital: string
 }
 
 export interface EntregaEpiRequest {
