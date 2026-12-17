@@ -5,6 +5,7 @@ import Colaboradores from './pages/Colaboradores'
 import Dashboard from './pages/Dashboard'
 import EmConstrucao from './pages/EmConstrucao'
 import Epis from './pages/Epis'
+import Kaizens from './pages/Kaizens'
 
 export default function App() {
   return (
@@ -15,7 +16,7 @@ export default function App() {
           <Route path="colaboradores" element={<Colaboradores />} />
           <Route path="epis" element={<Epis />} />
           <Route path="acidentes" element={<Acidentes />} />
-          <Route path="kaizens" element={<EmConstrucao titulo="Kaizens" />} />
+          <Route path="kaizens" element={<Kaizens />} />
           <Route path="saude" element={<EmConstrucao titulo="Saúde Ocupacional" />} />
         </Route>
       </Routes>

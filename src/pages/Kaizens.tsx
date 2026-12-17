@@ -1,0 +1,541 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  ArrowRight,
+  CheckCircle2,
+  CheckSquare,
+  Clock,
+  Eye,
+  Lightbulb,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingDown,
+  X,
+} from 'lucide-react'
+import { getErrorMessage, getKaizens, getSetores } from '../services/api'
+import type { CategoriaKaizen, Kaizen, Setor, StatusKaizen } from '../services/api'
+import { Badge } from '../components/ui/Badge'
+import { Card } from '../components/ui/Card'
+import { IconBox } from '../components/ui/IconBox'
+import { Skeleton } from '../components/ui/Skeleton'
+import { ModalNovoKaizen } from '../components/kaizens/ModalNovoKaizen'
+import { ModalAvaliarKaizen } from '../components/kaizens/ModalAvaliarKaizen'
+import { DrawerDetalhesKaizen } from '../components/kaizens/DrawerDetalhesKaizen'
+import {
+  CATEGORIAS_KAIZEN_OPCOES,
+  CATEGORIA_KAIZEN_LABEL,
+  CATEGORIA_KAIZEN_TOM,
+  STATUS_KAIZEN_LABEL,
+  STATUS_KAIZEN_OPCOES,
+  STATUS_KAIZEN_TOM,
+} from '../utils/kaizens'
+import { formatarDataHoraBr } from '../utils/acidentes'
+import { formatarNumero } from '../utils/dashboard'
+
+export default function Kaizens() {
+  const [kaizens, setKaizens] = useState<Kaizen[]>([])
+  const [setores, setSetores] = useState<Setor[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState<string | null>(null)
+
+  // Filtros
+  const [busca, setBusca] = useState('')
+  const [setorFiltro, setSetorFiltro] = useState('')
+  const [categoriaFiltro, setCategoriaFiltro] = useState<'' | CategoriaKaizen>('')
+  const [statusFiltro, setStatusFiltro] = useState<'' | StatusKaizen>('')
+
+  // Modais e notificações
+  const [modalNovoAberto, setModalNovoAberto] = useState(false)
+  const [avaliando, setAvaliando] = useState<Kaizen | null>(null)
+  const [detalhe, setDetalhe] = useState<Kaizen | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const carregarKaizens = useCallback(async () => {
+    setCarregando(true)
+    setErro(null)
+    try {
+      const lista = await getKaizens()
+      const ordenada = [...lista].sort((a, b) => (b.criadoEm ?? '').localeCompare(a.criadoEm ?? ''))
+      setKaizens(ordenada)
+    } catch (e) {
+      setErro(getErrorMessage(e))
+    } finally {
+      setCarregando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void carregarKaizens()
+  }, [carregarKaizens])
+
+  useEffect(() => {
+    void getSetores()
+      .then(setSetores)
+      .catch(() => {
+        // Falha auxiliar de setores não bloqueia a listagem
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const resumo = useMemo(() => {
+    const implantados = kaizens.filter((k) => k.status === 'IMPLEMENTED').length
+    const emAnaliseOuAprovados = kaizens.filter(
+      (k) => k.status === 'PENDING_REVIEW' || k.status === 'APPROVED'
+    ).length
+    const comReducao = kaizens.filter((k) => (k.reducaoRiscoErgonomico ?? 0) > 0)
+    const pontosReduzidos = comReducao.reduce((acc, k) => acc + (k.reducaoRiscoErgonomico ?? 0), 0)
+    return { implantados, emAnaliseOuAprovados, pontosReduzidos, qtdComReducao: comReducao.length }
+  }, [kaizens])
+
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return kaizens.filter((k) => {
+      if (setorFiltro && k.setorId !== setorFiltro) return false
+      if (categoriaFiltro && k.categoria !== categoriaFiltro) return false
+      if (statusFiltro && k.status !== statusFiltro) return false
+      if (!termo) return true
+      return (
+        k.titulo.toLowerCase().includes(termo) ||
+        k.nomeAutor.toLowerCase().includes(termo) ||
+        k.descricaoProblema.toLowerCase().includes(termo) ||
+        k.solucaoImplementada.toLowerCase().includes(termo)
+      )
+    })
+  }, [kaizens, busca, setorFiltro, categoriaFiltro, statusFiltro])
+
+  const temFiltroAtivo = Boolean(busca.trim() || setorFiltro || categoriaFiltro || statusFiltro)
+
+  const limparFiltros = () => {
+    setBusca('')
+    setSetorFiltro('')
+    setCategoriaFiltro('')
+    setStatusFiltro('')
+  }
+
+  const aoCriarSucesso = (criado: Kaizen) => {
+    setToast(`Kaizen "${criado.titulo}" cadastrado com sucesso.`)
+    void carregarKaizens()
+  }
+
+  const aoAvaliarSucesso = (atualizado: Kaizen) => {
+    if (detalhe?.id === atualizado.id) setDetalhe(atualizado)
+    setToast(`Kaizen "${atualizado.titulo}" avaliado com sucesso.`)
+    void carregarKaizens()
+  }
+
+  const abrirAvaliacao = (kaizen: Kaizen) => {
+    setDetalhe(null)
+    setAvaliando(kaizen)
+  }
+
+  const inputCls =
+    'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            role="status"
+            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Fechar notificação"
+              className="ml-2 text-muted hover:text-main"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Header & Ação */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-tight text-main">Kaizens de Segurança e Ergonomia</h1>
+          <p className="mt-0.5 text-sm text-body">
+            Melhoria contínua, redução de risco ergonômico e proteção de áreas
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModalNovoAberto(true)}
+          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+        >
+          <Plus className="h-4 w-4" />
+          Novo Kaizen
+        </button>
+      </div>
+
+      {/* Resumo Rápido */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {carregando ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={Lightbulb} cor="sky" />
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Kaizens Registrados</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                  {formatarNumero(kaizens.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-[var(--featured-label)]">Iniciativas de melhoria contínua</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={Sparkles} cor="emerald" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Kaizens Implantados</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.implantados)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Melhorias ativas na operação</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={Clock} cor="amber" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Em Análise / Aprovados</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.emAnaliseOuAprovados)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Pipeline de avaliação e execução</p>
+            </Card>
+
+            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+              <div>
+                <IconBox icon={TrendingDown} cor="emerald" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Redução Ergonômica (REBA)</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {resumo.pontosReduzidos > 0 ? `-${formatarNumero(resumo.pontosReduzidos)} pts` : '0 pts'}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {resumo.qtdComReducao > 0
+                  ? `Em ${formatarNumero(resumo.qtdComReducao)} melhoria(s) avaliada(s)`
+                  : 'Nenhum ganho REBA aferido'}
+              </p>
+            </Card>
+          </>
+        )}
+      </div>
+
+      {/* Barra de Busca e Filtros */}
+      <Card className="min-w-0 p-4">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <div className="relative lg:col-span-4">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por título, autor ou descrição..."
+              aria-label="Buscar por título, autor ou descrição"
+              className={`${inputCls} pr-9 pl-10`}
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => setBusca('')}
+                aria-label="Limpar busca"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-card hover:text-main"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={setorFiltro}
+              onChange={(e) => setSetorFiltro(e.target.value)}
+              aria-label="Filtrar por setor"
+              className={inputCls}
+            >
+              <option value="">Todos os setores</option>
+              {setores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={categoriaFiltro}
+              onChange={(e) => setCategoriaFiltro(e.target.value as '' | CategoriaKaizen)}
+              aria-label="Filtrar por categoria"
+              className={inputCls}
+            >
+              <option value="">Todas as categorias</option>
+              {CATEGORIAS_KAIZEN_OPCOES.map((cat) => (
+                <option key={cat.valor} value={cat.valor}>
+                  {cat.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={statusFiltro}
+              onChange={(e) => setStatusFiltro(e.target.value as '' | StatusKaizen)}
+              aria-label="Filtrar por status"
+              className={inputCls}
+            >
+              <option value="">Todos os status</option>
+              {STATUS_KAIZEN_OPCOES.map((st) => (
+                <option key={st.valor} value={st.valor}>
+                  {st.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-end lg:col-span-2">
+            <button
+              type="button"
+              onClick={limparFiltros}
+              disabled={!temFiltroAtivo}
+              className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+          <span className="tabular-nums">
+            Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
+            <strong className="font-semibold text-main">{formatarNumero(kaizens.length)}</strong> Kaizen(s)
+          </span>
+          {temFiltroAtivo && <span className="text-accent">Filtros ativos</span>}
+        </div>
+      </Card>
+
+      {/* Erro de API */}
+      {erro && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk"
+        >
+          <span>{erro}</span>
+          <button
+            type="button"
+            onClick={() => void carregarKaizens()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {/* Tabela de Kaizens */}
+      <Card className="min-w-0 overflow-hidden p-0">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-subcard/60">
+                {[
+                  'Título',
+                  'Autor',
+                  'Setor',
+                  'Categoria',
+                  'Risco Ergonômico (REBA)',
+                  'Status',
+                  'Ações',
+                ].map((col) => (
+                  <th
+                    key={col}
+                    className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
+                      col === 'Ações' ? 'text-right' : ''
+                    }`}
+                  >
+                    {col}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {carregando &&
+                Array.from({ length: 5 }, (_, i) => (
+                  <tr key={i} className="border-b border-line last:border-b-0">
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-52" />
+                      <Skeleton className="mt-1.5 h-3 w-28" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-32" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-28 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4 text-right">
+                      <Skeleton className="ml-auto h-7 w-36 rounded-full" />
+                    </td>
+                  </tr>
+                ))}
+
+              {!carregando && !erro && filtrados.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-14 text-center">
+                    <div className="flex flex-col items-center gap-2 text-muted">
+                      <Lightbulb className="h-8 w-8 opacity-50" />
+                      <p className="text-sm font-medium">Nenhum Kaizen encontrado</p>
+                      {temFiltroAtivo && (
+                        <button
+                          type="button"
+                          onClick={limparFiltros}
+                          className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+
+              {!carregando &&
+                filtrados.map((item) => {
+                  const temAntesOuDepois =
+                    item.pontuacaoErgonomicaAntes !== null || item.pontuacaoErgonomicaDepois !== null
+                  const temReducao = item.reducaoRiscoErgonomico !== null && item.reducaoRiscoErgonomico > 0
+
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => setDetalhe(item)}
+                      className="cursor-pointer border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
+                    >
+                      <td className="max-w-xs px-4 py-3.5">
+                        <p className="truncate text-sm font-semibold text-main" title={item.titulo}>
+                          {item.titulo}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted tabular-nums">
+                          {formatarDataHoraBr(item.criadoEm)}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm font-medium text-body">{item.nomeAutor}</td>
+                      <td className="px-4 py-3.5 text-sm text-body">{item.nomeSetor}</td>
+                      <td className="px-4 py-3.5">
+                        <Badge tom={CATEGORIA_KAIZEN_TOM[item.categoria]}>
+                          {CATEGORIA_KAIZEN_LABEL[item.categoria]}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3.5 tabular-nums">
+                        {temAntesOuDepois ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-sm font-semibold text-main">
+                              {item.pontuacaoErgonomicaAntes !== null
+                                ? formatarNumero(item.pontuacaoErgonomicaAntes)
+                                : '—'}
+                              <ArrowRight className="h-3.5 w-3.5 text-muted" />
+                              {item.pontuacaoErgonomicaDepois !== null
+                                ? formatarNumero(item.pontuacaoErgonomicaDepois)
+                                : '—'}
+                            </span>
+                            {temReducao && (
+                              <Badge tom="sucesso">-{formatarNumero(item.reducaoRiscoErgonomico)} pts REBA</Badge>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Badge tom={STATUS_KAIZEN_TOM[item.status]}>{STATUS_KAIZEN_LABEL[item.status]}</Badge>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setAvaliando(item)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          >
+                            <CheckSquare className="h-3.5 w-3.5 text-accent" />
+                            Avaliar / Atualizar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setDetalhe(item)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Ver detalhes
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Modais e Gaveta */}
+      <ModalNovoKaizen
+        aberto={modalNovoAberto}
+        setores={setores}
+        onFechar={() => setModalNovoAberto(false)}
+        onSucesso={aoCriarSucesso}
+      />
+
+      <ModalAvaliarKaizen
+        kaizen={avaliando}
+        onFechar={() => setAvaliando(null)}
+        onSucesso={aoAvaliarSucesso}
+      />
+
+      <DrawerDetalhesKaizen
+        kaizen={detalhe}
+        onFechar={() => setDetalhe(null)}
+        onAvaliar={abrirAvaliacao}
+      />
+    </div>
+  )
+}

@@ -32,6 +32,7 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
   - `StatusAcidente`: `UNDER_INVESTIGATION` | `ACTION_PLAN_OPEN` | `CLOSED`
 
 ## 4. Kaizens (`/kaizens`)
+- `GET /kaizens` -> `Array<{ id, titulo, nomeAutor, setorId, nomeSetor, categoria, pontuacaoErgonomicaAntes, pontuacaoErgonomicaDepois, reducaoRiscoErgonomico, urlImagemAntes, urlImagemDepois, descricaoProblema, solucaoImplementada, status, criadoEm }>`
 - `POST /kaizens` -> `{ titulo, autorId, setorId, categoria, pontuacaoErgonomicaAntes?, urlImagemAntes?, descricaoProblema, solucaoImplementada }`
 - `PATCH /kaizens/{id}/avaliar` -> `{ status, pontuacaoErgonomicaDepois?, urlImagemDepois? }`
 - Enums:

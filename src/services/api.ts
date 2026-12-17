@@ -12,6 +12,9 @@ import type {
   EntregaEpiRequest,
   Epi,
   EpiRequest,
+  Kaizen,
+  KaizenAvaliacaoRequest,
+  KaizenRequest,
   Page,
   PaginacaoParams,
   ParteCorpo,
@@ -128,5 +131,21 @@ export async function criarAcidente(payload: AcidenteRequest): Promise<Acidente>
 
 export async function salvarAnaliseHolistica(id: string, payload: AnaliseHolisticaRequest): Promise<Acidente> {
   const { data } = await api.patch<Acidente>(`/acidentes/${id}/analise-holistica`, payload)
+  return data
+}
+
+// ---------- Kaizens ----------
+export async function getKaizens(): Promise<Kaizen[]> {
+  const { data } = await api.get<Kaizen[]>('/kaizens')
+  return data
+}
+
+export async function criarKaizen(payload: KaizenRequest): Promise<Kaizen> {
+  const { data } = await api.post<Kaizen>('/kaizens', payload)
+  return data
+}
+
+export async function avaliarKaizen(id: string, payload: KaizenAvaliacaoRequest): Promise<Kaizen> {
+  const { data } = await api.patch<Kaizen>(`/kaizens/${id}/avaliar`, payload)
   return data
 }

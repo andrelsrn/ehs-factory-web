@@ -175,6 +175,25 @@ export interface AnaliseHolisticaRequest {
 export type CategoriaKaizen = 'ERGONOMICS' | 'MACHINE_GUARDING' | 'CHEMICAL' | 'LAYOUT'
 export type StatusKaizen = 'PENDING_REVIEW' | 'APPROVED' | 'IMPLEMENTED' | 'REJECTED'
 
+export interface Kaizen {
+  id: string
+  titulo: string
+  autorId?: string
+  nomeAutor: string
+  setorId: string
+  nomeSetor: string
+  categoria: CategoriaKaizen
+  pontuacaoErgonomicaAntes: number | null
+  pontuacaoErgonomicaDepois: number | null
+  reducaoRiscoErgonomico: number | null
+  urlImagemAntes: string | null
+  urlImagemDepois: string | null
+  descricaoProblema: string
+  solucaoImplementada: string
+  status: StatusKaizen
+  criadoEm: string
+}
+
 export interface KaizenRequest {
   titulo: string
   autorId: string
