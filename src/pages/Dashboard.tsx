@@ -7,7 +7,6 @@ import {
   CartesianGrid,
   Cell,
   LabelList,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -55,9 +54,9 @@ function Painel({
   className?: string
 }) {
   return (
-    <Card className={`flex h-full flex-col p-[22px] ${className}`}>
+    <Card className={`flex h-full min-w-0 flex-col p-[22px] ${className}`}>
       <CardHeader titulo={titulo} subtitulo={subtitulo} />
-      <div className="h-72 flex-1">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
+      <div className="h-[280px] w-full">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
     </Card>
   )
 }
@@ -77,15 +76,11 @@ function TooltipSetor({ active, payload }: TooltipContentProps) {
         </p>
         <p className="flex items-center justify-between gap-4">
           <span className="text-zinc-400">Total de Acidentes:</span>
-          <span className="font-semibold text-red-400">{formatarNumero(item.totalAcidentes)}</span>
+          <span className="font-semibold text-sky-400">{formatarNumero(item.totalAcidentes)}</span>
         </p>
         <p className="flex items-center justify-between gap-4">
           <span className="text-zinc-400">Com Afastamento:</span>
-          <span className="font-semibold text-zinc-100">{formatarNumero(item.acidentesComAfastamento)}</span>
-        </p>
-        <p className="flex items-center justify-between gap-4">
-          <span className="text-zinc-400">Kaizens Implantados:</span>
-          <span className="font-semibold text-emerald-400">{formatarNumero(item.kaizensImplantados)}</span>
+          <span className="font-semibold text-red-400">{formatarNumero(item.acidentesComAfastamento)}</span>
         </p>
       </div>
     </div>
@@ -308,15 +303,15 @@ export default function Dashboard() {
       {/* Linha de Gráficos (7 / 5) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Painel
-          titulo="Acidentes vs. Kaizens por Setor"
-          subtitulo="Comparativo de ocorrências e melhorias implantadas por área"
+          titulo="Acidentes por Setor"
+          subtitulo="Total de ocorrências por área fabril"
           carregando={carregando}
           className="lg:col-span-7"
         >
           {setores.length === 0 ? (
             <SemDados />
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={280}>
               <BarChart data={setores} margin={{ top: 8, right: 12, left: 0, bottom: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} vertical={false} />
                 <XAxis
@@ -330,20 +325,12 @@ export default function Dashboard() {
                 />
                 <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
                 <Tooltip content={TooltipSetor} cursor={{ fill: cores.cursor }} />
-                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
                 <Bar
                   dataKey="totalAcidentes"
                   name="Acidentes"
-                  fill={cores.risco}
-                  barSize={26}
-                  radius={[6, 6, 0, 0]}
-                />
-                <Bar
-                  dataKey="kaizensImplantados"
-                  name="Kaizens Implantados"
-                  fill="#10B981"
-                  barSize={26}
-                  radius={[6, 6, 0, 0]}
+                  fill={cores.ancora}
+                  barSize={38}
+                  radius={[8, 8, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -359,14 +346,14 @@ export default function Dashboard() {
           {partesCorpo.length === 0 ? (
             <SemDados />
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={partesCorpo} layout="vertical" margin={{ top: 5, right: 76, left: 4, bottom: 5 }}>
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={partesCorpo} layout="vertical" margin={{ top: 8, right: 80, left: 4, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} horizontal={false} />
                 <XAxis type="number" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
                 <YAxis
                   type="category"
                   dataKey="parteCorpo"
-                  width={120}
+                  width={140}
                   tick={eixo}
                   axisLine={false}
                   tickLine={false}
@@ -379,7 +366,7 @@ export default function Dashboard() {
                   fill={cores.risco}
                   barSize={22}
                   maxBarSize={26}
-                  radius={[0, 6, 6, 0]}
+                  radius={[0, 8, 8, 0]}
                 >
                   <LabelList
                     dataKey="rotuloValor"
