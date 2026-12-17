@@ -147,7 +147,7 @@ function Sidebar() {
 
 export default function Layout() {
   return (
-    <div className="flex w-full items-start gap-5 px-6 py-5">
+    <div className="flex min-h-screen w-full items-start gap-5 overflow-x-clip px-6 py-5">
       <Sidebar />
       <main className="min-w-0 flex-1">
         <Outlet />

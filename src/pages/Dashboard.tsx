@@ -56,7 +56,7 @@ function Painel({
   return (
     <Card className={`flex h-full min-w-0 flex-col p-[22px] ${className}`}>
       <CardHeader titulo={titulo} subtitulo={subtitulo} />
-      <div className="h-[280px] w-full">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
+      <div className="h-[280px] w-full min-w-0">{carregando ? <Skeleton className="h-full w-full" /> : children}</div>
     </Card>
   )
 }
@@ -198,11 +198,11 @@ export default function Dashboard() {
     'mt-1 block rounded-xl border border-line bg-card px-3 py-2 text-sm tabular-nums text-main outline-none focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="flex w-full min-w-0 flex-col gap-5">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-main">{`${saudacao()}, André`}</h1>
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-tight text-main">{`${saudacao().trim()}, André`}</h1>
           <p className="mt-0.5 text-sm text-body">
             Acompanhe a segurança, conformidade de EPIs e saúde ocupacional da planta em tempo real.
           </p>
@@ -274,7 +274,7 @@ export default function Dashboard() {
           kpis.map((kpi, i) => {
             const destaque = i === 0
             return (
-              <Card key={kpi.titulo} destaque={destaque} className="flex h-full flex-col justify-between p-[18px]">
+              <Card key={kpi.titulo} destaque={destaque} className="flex h-full min-w-0 flex-col justify-between p-[18px]">
                 <div>
                   <IconBox icon={kpi.icon} cor={kpi.cor} />
                   <p
@@ -382,7 +382,7 @@ export default function Dashboard() {
 
       {/* Linha Inferior (8 / 4) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card className="flex h-full flex-col p-[22px] lg:col-span-8">
+        <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-8">
           <CardHeader titulo="Tempo de Casa até o Acidente" subtitulo="Distribuição por faixa de experiência" />
           {carregando ? (
             <Skeleton className="h-56 w-full" />
@@ -391,9 +391,9 @@ export default function Dashboard() {
               <SemDados />
             </div>
           ) : (
-            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[240px_1fr]">
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
+            <div className="grid min-w-0 grid-cols-1 items-center gap-6 md:grid-cols-[240px_1fr]">
+              <div className="h-56 min-w-0">
+                <ResponsiveContainer width="100%" height={224}>
                   <PieChart>
                     <Pie
                       data={tempoCasa}
@@ -413,44 +413,46 @@ export default function Dashboard() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr>
-                    {['Faixa de Tempo de Casa', 'Ocorrências', 'Percentual'].map((h) => (
-                      <th
-                        key={h}
-                        className="border-b border-line px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {tempoCasa.map((item, i) => (
-                    <tr key={item.faixaTempoCasa} className="border-b border-line last:border-b-0">
-                      <td className="px-2.5 py-3 text-[13px] font-bold text-main">
-                        <span
-                          className="mr-2 inline-block h-2 w-2 rounded-full"
-                          style={{ background: cores.paleta[i % cores.paleta.length] }}
-                        />
-                        {item.faixaTempoCasa}
-                      </td>
-                      <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
-                        {formatarNumero(item.quantidadeAcidentes)}
-                      </td>
-                      <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
-                        {formatarPercentual(item.percentual)}
-                      </td>
+              <div className="min-w-0 overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr>
+                      {['Faixa de Tempo de Casa', 'Ocorrências', 'Percentual'].map((h) => (
+                        <th
+                          key={h}
+                          className="border-b border-line px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted"
+                        >
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {tempoCasa.map((item, i) => (
+                      <tr key={item.faixaTempoCasa} className="border-b border-line last:border-b-0">
+                        <td className="px-2.5 py-3 text-[13px] font-bold text-main">
+                          <span
+                            className="mr-2 inline-block h-2 w-2 rounded-full"
+                            style={{ background: cores.paleta[i % cores.paleta.length] }}
+                          />
+                          {item.faixaTempoCasa}
+                        </td>
+                        <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
+                          {formatarNumero(item.quantidadeAcidentes)}
+                        </td>
+                        <td className="px-2.5 py-3 text-[13px] text-body tabular-nums">
+                          {formatarPercentual(item.percentual)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </Card>
 
-        <Card className="flex h-full flex-col justify-between p-[22px] lg:col-span-4">
+        <Card className="flex h-full min-w-0 flex-col justify-between p-[22px] lg:col-span-4">
           <CardHeader
             titulo="Saúde & Afastamentos"
             subtitulo="Impacto ocupacional e encaminhamentos previdenciários"
