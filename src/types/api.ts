@@ -49,13 +49,22 @@ export interface Colaborador {
 }
 
 export interface ColaboradorRequest {
-  matricula: string
+  matricula?: string
   nomeCompleto: string
   cpf: string
   dataAdmissao: string
   cargo: string
   turno: string
   setorId: string
+}
+
+export interface ColaboradorUpdateRequest {
+  nomeCompleto: string
+  dataAdmissao: string
+  cargo: string
+  turno: string
+  setorId: string
+  status: StatusColaborador
 }
 
 // ---------- EPIs ----------

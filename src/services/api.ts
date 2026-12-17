@@ -2,6 +2,7 @@ import axios, { isAxiosError } from 'axios'
 import type {
   Colaborador,
   ColaboradorRequest,
+  ColaboradorUpdateRequest,
   DashboardFiltros,
   DashboardResponse,
   Page,
@@ -72,5 +73,10 @@ export async function getColaboradorPorId(id: string): Promise<Colaborador> {
 
 export async function criarColaborador(payload: ColaboradorRequest): Promise<Colaborador> {
   const { data } = await api.post<Colaborador>('/colaboradores', payload)
+  return data
+}
+
+export async function atualizarColaborador(id: string, payload: ColaboradorUpdateRequest): Promise<Colaborador> {
+  const { data } = await api.put<Colaborador>(`/colaboradores/${id}`, payload)
   return data
 }

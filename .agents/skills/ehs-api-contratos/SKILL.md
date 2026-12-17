@@ -10,7 +10,8 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 ## 1. RH (`/setores` e `/colaboradores`)
 - `GET /setores` -> `Array<{ id: string, nome: string, grauRisco: number, ativo: boolean }>`
 - `GET /colaboradores` -> Paginado (`content`: `Array<{ id, matricula, nomeCompleto, dataAdmissao, diasDeCasaAtuais, cargo, turno, setorId, nomeSetor, status }>`)
-- `POST /colaboradores` -> `{ matricula, nomeCompleto, cpf (11 dígitos), dataAdmissao (YYYY-MM-DD), cargo, turno, setorId }`
+- `POST /colaboradores` -> `{ matricula?, nomeCompleto, cpf (11 dígitos), dataAdmissao (YYYY-MM-DD), cargo, turno, setorId }` (`matricula` opcional; backend gera automaticamente no formato `MAT-YYYY-NNNN`)
+- `PUT /colaboradores/{id}` -> `{ nomeCompleto, dataAdmissao (YYYY-MM-DD), cargo, turno, setorId, status }`
 - Enum `StatusColaborador`: `ACTIVE` | `ON_LEAVE` | `TERMINATED`
 
 ## 2. EPIs (`/epis` e `/entregas-epi`)

@@ -15,7 +15,6 @@ interface ModalNovoColaboradorProps {
 }
 
 interface FormState {
-  matricula: string
   nomeCompleto: string
   cpf: string
   dataAdmissao: string
@@ -26,7 +25,6 @@ interface FormState {
 }
 
 const ESTADO_INICIAL: FormState = {
-  matricula: '',
   nomeCompleto: '',
   cpf: '',
   dataAdmissao: '',
@@ -75,14 +73,10 @@ export function ModalNovoColaborador({ aberto, setores, onFechar, onSucesso }: M
 
   const validar = (): Record<string, string> => {
     const erros: Record<string, string> = {}
-    const matricula = form.matricula.trim()
     const nome = form.nomeCompleto.trim()
     const cpfDigitos = apenasDigitos(form.cpf)
     const cargo = form.cargo.trim()
     const turno = form.turnoSelect === 'OUTRO' ? form.turnoCustom.trim() : form.turnoSelect
-
-    if (!matricula) erros.matricula = 'Informe a matrícula.'
-    else if (matricula.length > 20) erros.matricula = 'A matrícula deve ter no máximo 20 caracteres.'
 
     if (!nome) erros.nomeCompleto = 'Informe o nome completo.'
     else if (nome.length > 150) erros.nomeCompleto = 'O nome deve ter no máximo 150 caracteres.'
@@ -122,7 +116,6 @@ export function ModalNovoColaborador({ aberto, setores, onFechar, onSucesso }: M
 
     try {
       const criado = await criarColaborador({
-        matricula: form.matricula.trim(),
         nomeCompleto: form.nomeCompleto.trim(),
         cpf: apenasDigitos(form.cpf),
         dataAdmissao: form.dataAdmissao,
@@ -224,18 +217,14 @@ export function ModalNovoColaborador({ aberto, setores, onFechar, onSucesso }: M
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium uppercase tracking-wide text-muted">Matrícula *</span>
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted">Matrícula</span>
                   <input
                     type="text"
-                    maxLength={20}
-                    value={form.matricula}
-                    onChange={(e) => atualizarCampo('matricula', e.target.value)}
-                    placeholder="Ex.: MAT-2048"
-                    className={`${classeInput('matricula')} font-mono tabular-nums`}
+                    disabled
+                    value=""
+                    placeholder="Gerada automaticamente ao salvar"
+                    className={`${inputBase} cursor-not-allowed border-line text-muted opacity-75`}
                   />
-                  {errosCampo.matricula && (
-                    <span className="mt-1 block text-xs font-medium text-risk">{errosCampo.matricula}</span>
-                  )}
                 </label>
 
                 <label className="block">

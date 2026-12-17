@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Briefcase, Building2, Calendar, Clock, Hash, RefreshCw, User, X } from 'lucide-react'
+import { Briefcase, Building2, Calendar, Clock, Hash, Pencil, RefreshCw, User, X } from 'lucide-react'
 import { getColaboradorPorId, getErrorMessage } from '../../services/api'
 import type { Colaborador } from '../../services/api'
 import { Badge } from '../ui/Badge'
@@ -16,9 +16,10 @@ import { formatarNumero } from '../../utils/dashboard'
 interface DrawerDetalhesColaboradorProps {
   colaboradorId: string | null
   onFechar: () => void
+  onEditar: (colaborador: Colaborador) => void
 }
 
-export function DrawerDetalhesColaborador({ colaboradorId, onFechar }: DrawerDetalhesColaboradorProps) {
+export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }: DrawerDetalhesColaboradorProps) {
   const [colaborador, setColaborador] = useState<Colaborador | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -180,11 +181,21 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar }: DrawerDet
             </div>
 
             {/* Rodapé */}
-            <div className="border-t border-line px-6 py-4">
+            <div className="flex items-center gap-3 border-t border-line px-6 py-4">
+              {colaborador && !carregando && (
+                <button
+                  type="button"
+                  onClick={() => onEditar(colaborador)}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+                >
+                  <Pencil className="h-4 w-4" />
+                  Editar
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onFechar}
-                className="w-full rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
+                className="flex-1 rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
               >
                 Fechar
               </button>

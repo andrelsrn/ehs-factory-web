@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -17,6 +18,7 @@ import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ModalNovoColaborador } from '../components/colaboradores/ModalNovoColaborador'
+import { ModalEditarColaborador } from '../components/colaboradores/ModalEditarColaborador'
 import { DrawerDetalhesColaborador } from '../components/colaboradores/DrawerDetalhesColaborador'
 import {
   STATUS_COLABORADOR_LABEL,
@@ -44,6 +46,7 @@ export default function Colaboradores() {
 
   // Modais / Toast
   const [modalAberto, setModalAberto] = useState(false)
+  const [editando, setEditando] = useState<Colaborador | null>(null)
   const [detalheId, setDetalheId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -110,6 +113,16 @@ export default function Colaboradores() {
     } else {
       setPagina(0)
     }
+  }
+
+  const aoEditarSucesso = (atualizado: Colaborador) => {
+    setToast(`Dados de "${atualizado.nomeCompleto}" atualizados com sucesso.`)
+    void carregarColaboradores(pagina)
+  }
+
+  const abrirEdicao = (colab: Colaborador) => {
+    setDetalheId(null)
+    setEditando(colab)
   }
 
   const inputCls =
@@ -357,17 +370,32 @@ export default function Colaboradores() {
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setDetalheId(colab.id)
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Ver detalhes
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            abrirEdicao(colab)
+                          }}
+                          title="Editar colaborador"
+                          aria-label={`Editar ${colab.nomeCompleto}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setDetalheId(colab.id)
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Ver detalhes
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -417,7 +445,18 @@ export default function Colaboradores() {
         onSucesso={aoCadastrarSucesso}
       />
 
-      <DrawerDetalhesColaborador colaboradorId={detalheId} onFechar={() => setDetalheId(null)} />
+      <ModalEditarColaborador
+        colaborador={editando}
+        setores={setores}
+        onFechar={() => setEditando(null)}
+        onSucesso={aoEditarSucesso}
+      />
+
+      <DrawerDetalhesColaborador
+        colaboradorId={detalheId}
+        onFechar={() => setDetalheId(null)}
+        onEditar={abrirEdicao}
+      />
     </div>
   )
 }
