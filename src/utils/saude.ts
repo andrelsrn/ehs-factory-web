@@ -1,8 +1,12 @@
 import type {
   EspecialidadeMedica,
+  PrimitivoEstruturado,
   ResultadoAso,
+  ResultadoTriagem,
   StatusConsulta,
   TipoConsulta,
+  TipoEntradaProntuario,
+  ValorDadoEstruturado,
 } from '../types/api'
 import type { TomSemantico } from '../components/ui/Badge'
 
@@ -11,6 +15,7 @@ export const ESPECIALIDADE_MEDICA_LABEL: Record<EspecialidadeMedica, string> = {
   ORTHOPEDICS: 'Ortopedia',
   AUDIOLOGY: 'Fonoaudiologia / Audiologia',
   NURSING: 'Enfermagem do Trabalho',
+  PSYCHOLOGY: 'Psicologia',
 }
 
 export const ESPECIALIDADE_MEDICA_TOM: Record<EspecialidadeMedica, TomSemantico> = {
@@ -18,6 +23,7 @@ export const ESPECIALIDADE_MEDICA_TOM: Record<EspecialidadeMedica, TomSemantico>
   ORTHOPEDICS: 'alerta',
   AUDIOLOGY: 'neutro',
   NURSING: 'sucesso',
+  PSYCHOLOGY: 'info',
 }
 
 export const ESPECIALIDADES_OPCOES: ReadonlyArray<{ valor: EspecialidadeMedica; rotulo: string }> = [
@@ -25,6 +31,7 @@ export const ESPECIALIDADES_OPCOES: ReadonlyArray<{ valor: EspecialidadeMedica; 
   { valor: 'ORTHOPEDICS', rotulo: 'Ortopedia' },
   { valor: 'AUDIOLOGY', rotulo: 'Fonoaudiologia / Audiologia' },
   { valor: 'NURSING', rotulo: 'Enfermagem do Trabalho' },
+  { valor: 'PSYCHOLOGY', rotulo: 'Psicologia' },
 ]
 
 export const TIPO_CONSULTA_LABEL: Record<TipoConsulta, string> = {
@@ -73,6 +80,89 @@ export const RESULTADOS_ASO_OPCOES: ReadonlyArray<{ valor: ResultadoAso; rotulo:
   { valor: 'UNFIT', rotulo: 'Inapto' },
 ]
 
+export const TIPO_ENTRADA_PRONTUARIO_LABEL: Record<TipoEntradaProntuario, string> = {
+  ASO_EXAM: 'Exame Clínico / ASO',
+  AUDIOMETRY: 'Audiometria Ocupacional',
+  PSYCHOLOGICAL_EVAL: 'Avaliação Psicológica',
+  EVOLUTION: 'Evolução Clínica',
+}
+
+export const RESULTADO_TRIAGEM_LABEL: Record<ResultadoTriagem, string> = {
+  APPROVED: 'Aprovado',
+  RESTRICTED: 'Apto c/ Restrição',
+  FAILED: 'Não Passou / Alterado',
+  RETEST: 'Reavaliar',
+}
+
+export const RESULTADO_TRIAGEM_TOM: Record<ResultadoTriagem, TomSemantico> = {
+  APPROVED: 'sucesso',
+  RESTRICTED: 'alerta',
+  FAILED: 'perigo',
+  RETEST: 'info',
+}
+
+export const RESULTADOS_TRIAGEM_OPCOES: ReadonlyArray<{ valor: ResultadoTriagem; rotulo: string }> = [
+  { valor: 'APPROVED', rotulo: 'Aprovado' },
+  { valor: 'RESTRICTED', rotulo: 'Apto c/ Restrição' },
+  { valor: 'FAILED', rotulo: 'Não Passou / Alterado' },
+  { valor: 'RETEST', rotulo: 'Reavaliar' },
+]
+
+export const TIPOS_SANGUINEOS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
+
+const ROTULOS_DADOS: Record<string, string> = {
+  pressaoArterial: 'Pressão Arterial',
+  frequenciaCardiaca: 'Freq. Cardíaca (bpm)',
+  pesoKg: 'Peso (kg)',
+  alturaCm: 'Altura (cm)',
+  anamneseOcupacional: 'Anamnese Ocupacional',
+  examesComplementares: 'Exames Complementares',
+  restricoesLaborais: 'Restrições Laborais',
+  tipoExame: 'Tipo de Exame',
+  repousoAcusticoHoras: 'Repouso Acústico (h)',
+  orelhaDireita: 'Orelha Direita',
+  orelhaEsquerda: 'Orelha Esquerda',
+  recomendacao: 'Recomendação',
+  motivoAvaliacao: 'Motivo da Avaliação',
+  aptoFuncaoCritica: 'Apto Função Crítica',
+  recomendacaoAcompanhamento: 'Acompanhamento',
+  status: 'Status',
+  observacao: 'Obs.',
+}
+
+const VALORES_TRADUZIDOS: Record<string, string> = {
+  ADMISSIONAL: 'Admissional',
+  PERIODICO: 'Periódico',
+  RETORNO: 'Retorno ao Trabalho',
+  NORMAL: 'Normal',
+  ALTERADO: 'Alterado',
+  ALTERADO_LEVE: 'Alteração Leve',
+  ALTERADO_MODERADO: 'Alteração Moderada',
+  ALTERADO_SEVERO: 'Alteração Severa',
+}
+
+export function rotuloCampoEstruturado(chave: string): string {
+  if (ROTULOS_DADOS[chave]) return ROTULOS_DADOS[chave]
+  const texto = chave.replace(/([A-Z])/g, ' $1').trim()
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+function formatarPrimitivo(v: PrimitivoEstruturado): string {
+  if (v === null || v === undefined || v === '') return '—'
+  if (typeof v === 'boolean') return v ? 'Sim' : 'Não'
+  if (typeof v === 'string' && VALORES_TRADUZIDOS[v]) return VALORES_TRADUZIDOS[v]
+  return String(v)
+}
+
+export function formatarValorEstruturado(valor: ValorDadoEstruturado): string {
+  if (valor === null || valor === undefined) return '—'
+  if (typeof valor !== 'object') return formatarPrimitivo(valor)
+  const partes = Object.entries(valor)
+    .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
+    .map(([k, v]) => `${rotuloCampoEstruturado(k)}: ${formatarPrimitivo(v)}`)
+  return partes.length > 0 ? partes.join(' · ') : '—'
+}
+
 /** Retorna uma sugestão padrão de data/hora futura (+1 hora) em YYYY-MM-DDTHH:mm. */
 export function proximaHoraDatetimeLocal(): string {
   const d = new Date(Date.now() + 60 * 60 * 1000)
@@ -85,7 +175,7 @@ export function proximaHoraDatetimeLocal(): string {
   return `${ano}-${mes}-${dia}T${hora}:${min}`
 }
 
-/** Calcula total de dias inclusivos entre duas datas YYYY-MM-DD (ex.: 01/12 a 20/12 = 20 dias). */
+/** Calcula total de dias inclusivos entre duas datas YYYY-MM-DD. */
 export function calcularDiasAfastamento(dataInicio: string, dataFim: string): number | null {
   if (!dataInicio || !dataFim || dataFim < dataInicio) return null
   const [a1, m1, d1] = dataInicio.split('-').map(Number)

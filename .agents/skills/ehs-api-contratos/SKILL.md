@@ -12,7 +12,7 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 - `GET /colaboradores` -> Paginado (`content`: `Array<{ id, matricula, nomeCompleto, dataAdmissao, diasDeCasaAtuais, cargo, turno, setorId, nomeSetor, status }>`)
 - `POST /colaboradores` -> `{ matricula?, nomeCompleto, cpf (11 dígitos), dataAdmissao (YYYY-MM-DD), cargo, turno, setorId }` (`matricula` opcional; backend gera automaticamente no formato `MAT-YYYY-NNNN`)
 - `PUT /colaboradores/{id}` -> `{ nomeCompleto, dataAdmissao (YYYY-MM-DD), cargo, turno, setorId, status }`
-- Enum `StatusColaborador`: `ACTIVE` | `ON_LEAVE` | `TERMINATED`
+- Enum `StatusColaborador`: `ACTIVE` | `ON_LEAVE` | `TERMINATED` | `PRE_ADMISSION` | `UNFIT_ADMISSION`
 
 ## 2. EPIs (`/epis` e `/entregas-epi`)
 - `GET /epis` -> `Array<{ id, nome, numeroCa, validadeCa, vidaUtilDias, quantidadeEstoque, caVencido }>`
@@ -41,12 +41,18 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 
 ## 5. Saúde Ocupacional (`/saude/...`)
 - `GET /saude/equipe-medica` -> `Array<{ id, nomeCompleto, registroConselho, especialidade, ativo, criadoEm }>`
-- `POST /saude/equipe-medica` -> `{ nomeCompleto, registroConselho, especialidade }` (`OCCUPATIONAL_MEDICINE` | `ORTHOPEDICS` | `AUDIOLOGY` | `NURSING`)
-- `GET /saude/consultas` -> `Array<{ id, colaboradorId, nomeColaborador, medicoId, nomeMedico, especialidadeMedico?, tipoConsulta, agendadaPara, status, resultadoAso, anotacoesClinicas? }>` (`status`: `SCHEDULED` | `COMPLETED` | `CANCELED`)
+- `POST /saude/equipe-medica` -> `{ nomeCompleto, registroConselho, especialidade }` (`OCCUPATIONAL_MEDICINE` | `ORTHOPEDICS` | `AUDIOLOGY` | `NURSING` | `PSYCHOLOGY`)
+- `GET /saude/consultas` -> `Array<{ id, colaboradorId, nomeColaborador, medicoId, nomeMedico, especialidade?, tipoConsulta, agendadaPara, status, resultadoAso, anotacoesClinicas? }>` (`status`: `SCHEDULED` | `COMPLETED` | `CANCELED`)
 - `POST /saude/consultas` -> `{ colaboradorId, medicoId, tipoConsulta, agendadaPara (YYYY-MM-DDTHH:mm:ss futura) }` (`ASO_ADMISSION` | `ASO_PERIODIC` | `ASO_RETURN` | `ASO_DISMISSAL` | `SPECIALTY_CONSULT`)
 - `PATCH /saude/consultas/{id}/concluir` -> `{ resultadoAso, anotacoesClinicas? }` (`FIT` | `UNFIT` | `FIT_WITH_RESTRICTIONS`)
 - `POST /saude/afastamentos` -> `{ colaboradorId, acidenteId?, dataInicio, dataFim, codigoCid10? }`
 - `GET /saude/afastamentos?visaoMedica=boolean` -> `Array<{ id, colaboradorId, nomeColaborador, setorColaborador, acidenteId, dataInicio, dataFim, totalDias, codigoCid10, encaminhamentoInss }>` (quando `visaoMedica=false`, `codigoCid10` vem como `"RESTRITO_LGPD"`).
+- `POST /saude/candidatos` -> `{ nomeCompleto, cpf, cargo, turno, setorId, dataAdmissaoPrevista?, medicoId?, agendadaPara? }` -> retorna `ProntuarioCompletoResponse` (`status: PRE_ADMISSION`, `matricula: null`).
+- `GET /saude/prontuarios/{colaboradorId}?especialidade={opcional}&exibirSigilo={true|false}` -> `{ prontuarioId, colaboradorId, nomeCompleto, matricula, cargo, nomeSetor, status, alergias, tipoSanguineo, contatoEmergencia, entradas }`.
+- `PUT /saude/prontuarios/{colaboradorId}` -> `{ alergias, tipoSanguineo, contatoEmergencia }`.
+- `POST /saude/prontuarios/{colaboradorId}/entradas` -> `{ consultaId?, profissionalId, especialidade, tipoEntrada, dadosEstruturados, resultadoTriagem?, anotacoesConfidenciais? }`.
+  - `TipoEntradaProntuario`: `ASO_EXAM` | `AUDIOMETRY` | `PSYCHOLOGICAL_EVAL` | `EVOLUTION`
+  - `ResultadoTriagem`: `APPROVED` | `RESTRICTED` | `FAILED` | `RETEST`
 
 ## 6. Dashboard (`/dashboard`)
 - `GET /dashboard?dataInicio=YYYY-MM-DD&dataFim=YYYY-MM-DD`

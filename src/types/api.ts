@@ -26,7 +26,7 @@ export interface ProblemDetail {
 }
 
 // ---------- RH ----------
-export type StatusColaborador = 'ACTIVE' | 'ON_LEAVE' | 'TERMINATED'
+export type StatusColaborador = 'ACTIVE' | 'ON_LEAVE' | 'TERMINATED' | 'PRE_ADMISSION' | 'UNFIT_ADMISSION'
 
 export interface Setor {
   id: string
@@ -37,10 +37,10 @@ export interface Setor {
 
 export interface Colaborador {
   id: string
-  matricula: string
+  matricula: string | null
   nomeCompleto: string
-  dataAdmissao: string
-  diasDeCasaAtuais: number
+  dataAdmissao: string | null
+  diasDeCasaAtuais: number | null
   cargo: string
   turno: string
   setorId: string
@@ -212,7 +212,12 @@ export interface KaizenAvaliacaoRequest {
 }
 
 // ---------- Saúde Ocupacional ----------
-export type EspecialidadeMedica = 'OCCUPATIONAL_MEDICINE' | 'ORTHOPEDICS' | 'AUDIOLOGY' | 'NURSING'
+export type EspecialidadeMedica =
+  | 'OCCUPATIONAL_MEDICINE'
+  | 'ORTHOPEDICS'
+  | 'AUDIOLOGY'
+  | 'NURSING'
+  | 'PSYCHOLOGY'
 export type TipoConsulta =
   | 'ASO_ADMISSION'
   | 'ASO_PERIODIC'
@@ -221,6 +226,8 @@ export type TipoConsulta =
   | 'SPECIALTY_CONSULT'
 export type StatusConsulta = 'SCHEDULED' | 'COMPLETED' | 'CANCELED'
 export type ResultadoAso = 'FIT' | 'UNFIT' | 'FIT_WITH_RESTRICTIONS'
+export type TipoEntradaProntuario = 'ASO_EXAM' | 'AUDIOMETRY' | 'PSYCHOLOGICAL_EVAL' | 'EVOLUTION'
+export type ResultadoTriagem = 'APPROVED' | 'RESTRICTED' | 'FAILED' | 'RETEST'
 
 export interface MembroEquipeMedica {
   id: string
@@ -284,6 +291,74 @@ export interface AfastamentoRequest {
   dataInicio: string
   dataFim: string
   codigoCid10?: string
+}
+
+export interface CandidatoAdmissionalRequest {
+  nomeCompleto: string
+  cpf: string
+  cargo: string
+  turno: string
+  setorId: string
+  dataAdmissaoPrevista?: string
+  medicoId?: string
+  agendadaPara?: string
+}
+
+export interface ProntuarioBasicoUpdateRequest {
+  alergias: string | null
+  tipoSanguineo: string | null
+  contatoEmergencia: string | null
+}
+
+export type PrimitivoEstruturado = string | number | boolean | null
+export type ValorDadoEstruturado = PrimitivoEstruturado | Record<string, PrimitivoEstruturado>
+export type DadosEstruturadosProntuario = Record<string, ValorDadoEstruturado>
+
+export interface EntradaProntuario {
+  id: string
+  consultaId?: string | null
+  profissionalId?: string
+  nomeProfissional?: string
+  nomeMedico?: string
+  registroConselho?: string
+  registroConselhoProfissional?: string
+  especialidade: EspecialidadeMedica
+  tipoEntrada: TipoEntradaProntuario
+  dadosEstruturados: DadosEstruturadosProntuario | null
+  resultadoTriagem: ResultadoTriagem | null
+  anotacoesConfidenciais: string | null
+  criadoEm?: string
+  registradoEm?: string
+  dataHora?: string
+}
+
+export interface EntradaProntuarioRequest {
+  consultaId?: string
+  profissionalId: string
+  especialidade: EspecialidadeMedica
+  tipoEntrada: TipoEntradaProntuario
+  dadosEstruturados: DadosEstruturadosProntuario
+  resultadoTriagem?: ResultadoTriagem
+  anotacoesConfidenciais?: string
+}
+
+export interface ProntuarioCompleto {
+  prontuarioId: string
+  colaboradorId: string
+  nomeCompleto: string
+  matricula: string | null
+  cargo: string
+  nomeSetor: string
+  status: StatusColaborador
+  alergias: string | null
+  tipoSanguineo: string | null
+  contatoEmergencia: string | null
+  entradas: EntradaProntuario[]
+}
+
+export interface ProntuarioFiltroParams {
+  especialidade?: EspecialidadeMedica
+  exibirSigilo?: boolean
 }
 
 // ---------- Dashboard ----------

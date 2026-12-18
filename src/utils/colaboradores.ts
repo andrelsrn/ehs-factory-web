@@ -5,12 +5,16 @@ export const STATUS_COLABORADOR_LABEL: Record<StatusColaborador, string> = {
   ACTIVE: 'Ativo',
   ON_LEAVE: 'Afastado',
   TERMINATED: 'Desligado',
+  PRE_ADMISSION: 'Pré-admissão',
+  UNFIT_ADMISSION: 'Inapto na admissão',
 }
 
 export const STATUS_COLABORADOR_TOM: Record<StatusColaborador, TomSemantico> = {
   ACTIVE: 'sucesso',
   ON_LEAVE: 'alerta',
   TERMINATED: 'perigo',
+  PRE_ADMISSION: 'info',
+  UNFIT_ADMISSION: 'perigo',
 }
 
 export const TURNOS_PADRAO = ['T1', 'T2', 'T3', 'ADM'] as const

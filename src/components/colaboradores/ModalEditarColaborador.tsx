@@ -227,7 +227,7 @@ export function ModalEditarColaborador({ colaborador, setores, onFechar, onSuces
                   <input
                     type="text"
                     disabled
-                    value={colaborador.matricula}
+                    value={colaborador.matricula ?? 'Sem matrícula'}
                     className={`${inputBase} cursor-not-allowed border-line font-mono text-muted tabular-nums opacity-75`}
                   />
                 </label>
@@ -240,7 +240,9 @@ export function ModalEditarColaborador({ colaborador, setores, onFechar, onSuces
                     className={classeInput('status')}
                   >
                     <option value="ACTIVE">Ativo</option>
+                    <option value="PRE_ADMISSION">Pré-admissão</option>
                     <option value="ON_LEAVE">Afastado</option>
+                    <option value="UNFIT_ADMISSION">Inapto na admissão</option>
                     <option value="TERMINATED">Desligado</option>
                   </select>
                   {errosCampo.status && (

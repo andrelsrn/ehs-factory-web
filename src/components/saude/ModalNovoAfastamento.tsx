@@ -243,7 +243,7 @@ export function ModalNovoAfastamento({ aberto, onFechar, onSucesso }: ModalNovoA
                     </option>
                     {colaboradores.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.nomeCompleto} ({c.matricula}) — {STATUS_COLABORADOR_LABEL[c.status]}
+                        {c.nomeCompleto} ({c.matricula ?? 'Sem matrícula'}) — {STATUS_COLABORADOR_LABEL[c.status]}
                       </option>
                     ))}
                   </select>

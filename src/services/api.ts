@@ -5,6 +5,7 @@ import type {
   Afastamento,
   AfastamentoRequest,
   AnaliseHolisticaRequest,
+  CandidatoAdmissionalRequest,
   Colaborador,
   ColaboradorRequest,
   ColaboradorUpdateRequest,
@@ -13,6 +14,8 @@ import type {
   ConsultaRequest,
   DashboardFiltros,
   DashboardResponse,
+  EntradaProntuario,
+  EntradaProntuarioRequest,
   EntregaEpi,
   EntregaEpiRequest,
   Epi,
@@ -26,6 +29,9 @@ import type {
   PaginacaoParams,
   ParteCorpo,
   ProblemDetail,
+  ProntuarioBasicoUpdateRequest,
+  ProntuarioCompleto,
+  ProntuarioFiltroParams,
   Setor,
 } from '../types/api'
 
@@ -195,5 +201,40 @@ export async function getAfastamentos(visaoMedica = false): Promise<Afastamento[
 
 export async function criarAfastamento(payload: AfastamentoRequest): Promise<Afastamento> {
   const { data } = await api.post<Afastamento>('/saude/afastamentos', payload)
+  return data
+}
+
+export async function criarCandidatoAdmissional(payload: CandidatoAdmissionalRequest): Promise<ProntuarioCompleto> {
+  const { data } = await api.post<ProntuarioCompleto>('/saude/candidatos', payload)
+  return data
+}
+
+export async function getProntuario(
+  colaboradorId: string,
+  params: ProntuarioFiltroParams = {}
+): Promise<ProntuarioCompleto> {
+  const query: Record<string, string | boolean> = {
+    exibirSigilo: params.exibirSigilo ?? false,
+  }
+  if (params.especialidade) query.especialidade = params.especialidade
+  const { data } = await api.get<ProntuarioCompleto>(`/saude/prontuarios/${colaboradorId}`, {
+    params: query,
+  })
+  return data
+}
+
+export async function atualizarProntuarioBasico(
+  colaboradorId: string,
+  payload: ProntuarioBasicoUpdateRequest
+): Promise<ProntuarioCompleto> {
+  const { data } = await api.put<ProntuarioCompleto>(`/saude/prontuarios/${colaboradorId}`, payload)
+  return data
+}
+
+export async function adicionarEntradaProntuario(
+  colaboradorId: string,
+  payload: EntradaProntuarioRequest
+): Promise<EntradaProntuario> {
+  const { data } = await api.post<EntradaProntuario>(`/saude/prontuarios/${colaboradorId}/entradas`, payload)
   return data
 }

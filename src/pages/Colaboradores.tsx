@@ -92,7 +92,7 @@ export default function Colaboradores() {
       if (!termo) return true
       return (
         c.nomeCompleto.toLowerCase().includes(termo) ||
-        c.matricula.toLowerCase().includes(termo) ||
+        (c.matricula ?? '').toLowerCase().includes(termo) ||
         c.cargo.toLowerCase().includes(termo)
       )
     })
@@ -220,7 +220,9 @@ export default function Colaboradores() {
             >
               <option value="">Todos os status</option>
               <option value="ACTIVE">Ativo</option>
+              <option value="PRE_ADMISSION">Pré-admissão</option>
               <option value="ON_LEAVE">Afastado</option>
+              <option value="UNFIT_ADMISSION">Inapto na admissão</option>
               <option value="TERMINATED">Desligado</option>
             </select>
           </div>
@@ -351,7 +353,9 @@ export default function Colaboradores() {
                   >
                     <td className="px-5 py-3.5">
                       <p className="text-sm font-semibold text-main">{colab.nomeCompleto}</p>
-                      <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">{colab.matricula}</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">
+                        {colab.matricula ?? 'Sem matrícula'}
+                      </p>
                     </td>
                     <td className="px-5 py-3.5 text-sm text-body">{colab.cargo}</td>
                     <td className="px-5 py-3.5 text-sm text-body">{colab.nomeSetor}</td>
@@ -362,7 +366,11 @@ export default function Colaboradores() {
                     </td>
                     <td className="px-5 py-3.5 tabular-nums">
                       <p className="text-sm font-medium text-main">{formatarDataBr(colab.dataAdmissao)}</p>
-                      <p className="mt-0.5 text-xs text-muted">{formatarNumero(colab.diasDeCasaAtuais)} dias</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {colab.diasDeCasaAtuais !== null
+                          ? `${formatarNumero(colab.diasDeCasaAtuais)} dias`
+                          : 'Aguardando ASO'}
+                      </p>
                     </td>
                     <td className="px-5 py-3.5">
                       <Badge tom={STATUS_COLABORADOR_TOM[colab.status]}>

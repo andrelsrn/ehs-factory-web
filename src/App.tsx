@@ -5,6 +5,7 @@ import Colaboradores from './pages/Colaboradores'
 import Dashboard from './pages/Dashboard'
 import Epis from './pages/Epis'
 import Kaizens from './pages/Kaizens'
+import ProntuarioDigital from './pages/ProntuarioDigital'
 import SaudeOcupacional from './pages/SaudeOcupacional'
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="acidentes" element={<Acidentes />} />
           <Route path="kaizens" element={<Kaizens />} />
           <Route path="saude" element={<SaudeOcupacional />} />
+          <Route path="saude/prontuario/:colaboradorId" element={<ProntuarioDigital />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -67,7 +67,7 @@ export function ModalNovoProfissional({ aberto, onFechar, onSucesso }: ModalNovo
     if (!nome) erros.nomeCompleto = 'Informe o nome completo do profissional.'
     else if (nome.length > 150) erros.nomeCompleto = 'O nome deve ter no máximo 150 caracteres.'
 
-    if (!registro) erros.registroConselho = 'Informe o registro no conselho (CRM, COREN, CRFa).'
+    if (!registro) erros.registroConselho = 'Informe o registro no conselho (CRM, COREN, CRFa ou CRP).'
     else if (registro.length > 40) erros.registroConselho = 'O registro deve ter no máximo 40 caracteres.'
 
     if (!form.especialidade) erros.especialidade = 'Selecione a especialidade.'
@@ -191,7 +191,7 @@ export function ModalNovoProfissional({ aberto, onFechar, onSucesso }: ModalNovo
 
                 <label className="block">
                   <span className="text-xs font-medium uppercase tracking-wide text-muted">
-                    Registro no Conselho (CRM / COREN / CRFa) *
+                    Registro no Conselho (CRM / COREN / CRFa / CRP) *
                   </span>
                   <input
                     type="text"

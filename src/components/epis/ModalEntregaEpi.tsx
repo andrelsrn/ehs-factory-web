@@ -245,7 +245,7 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
                     </option>
                     {colaboradores.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.nomeCompleto} ({c.matricula})
+                        {c.nomeCompleto} ({c.matricula ?? 'Sem matrícula'})
                         {c.status !== 'ACTIVE' ? ` — ${STATUS_COLABORADOR_LABEL[c.status]}` : ''}
                       </option>
                     ))}

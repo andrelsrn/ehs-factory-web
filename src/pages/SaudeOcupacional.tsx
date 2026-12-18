@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  CalendarCheck,
   CalendarClock,
   CalendarX,
   CheckCircle2,
   ClipboardCheck,
+  FileHeart,
   HeartPulse,
   Lock,
   Plus,
@@ -14,6 +15,7 @@ import {
   ShieldAlert,
   Stethoscope,
   Unlock,
+  UserCheck,
   X,
 } from 'lucide-react'
 import {
@@ -39,6 +41,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { ModalAgendarConsulta } from '../components/saude/ModalAgendarConsulta'
 import { ModalConcluirConsulta } from '../components/saude/ModalConcluirConsulta'
 import { ModalNovoAfastamento } from '../components/saude/ModalNovoAfastamento'
+import { ModalNovoCandidato } from '../components/saude/ModalNovoCandidato'
 import { ModalNovoProfissional } from '../components/saude/ModalNovoProfissional'
 import {
   ESPECIALIDADES_OPCOES,
@@ -52,12 +55,17 @@ import {
   TIPO_CONSULTA_LABEL,
 } from '../utils/saude'
 import { formatarDataHoraBr } from '../utils/acidentes'
-import { formatarDataBr } from '../utils/colaboradores'
+import {
+  STATUS_COLABORADOR_LABEL,
+  STATUS_COLABORADOR_TOM,
+  formatarDataBr,
+} from '../utils/colaboradores'
 import { formatarNumero } from '../utils/dashboard'
 
-type AbaSaude = 'CONSULTAS' | 'AFASTAMENTOS' | 'EQUIPE'
+type AbaSaude = 'CONSULTAS' | 'CANDIDATOS' | 'AFASTAMENTOS' | 'EQUIPE'
 
 export default function SaudeOcupacional() {
+  const navigate = useNavigate()
   const [abaAtiva, setAbaAtiva] = useState<AbaSaude>('CONSULTAS')
 
   // Estado: Equipe Médica
@@ -70,19 +78,24 @@ export default function SaudeOcupacional() {
   const [carregandoConsultas, setCarregandoConsultas] = useState(true)
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
 
+  // Estado: Colaboradores & Candidatos (PRE_ADMISSION / UNFIT_ADMISSION)
+  const [colaboradores, setColaboradores] = useState<Colaborador[]>([])
+  const [carregandoColab, setCarregandoColab] = useState(true)
+  const [erroColab, setErroColab] = useState<string | null>(null)
+
   // Estado: Afastamentos & LGPD
   const [visaoMedica, setVisaoMedica] = useState(false)
   const [afastamentos, setAfastamentos] = useState<Afastamento[]>([])
   const [carregandoAfastamentos, setCarregandoAfastamentos] = useState(true)
   const [erroAfastamentos, setErroAfastamentos] = useState<string | null>(null)
 
-  // Mapa auxiliar de colaboradores (fallback para nomes caso algum DTO omita)
-  const [colaboradoresAux, setColaboradoresAux] = useState<Colaborador[]>([])
-
   // Filtros locais por aba
   const [buscaConsultas, setBuscaConsultas] = useState('')
   const [tipoConsultaFiltro, setTipoConsultaFiltro] = useState<'' | TipoConsulta>('')
   const [statusConsultaFiltro, setStatusConsultaFiltro] = useState<'' | StatusConsulta>('')
+
+  const [buscaCandidatos, setBuscaCandidatos] = useState('')
+  const [statusCandidatoFiltro, setStatusCandidatoFiltro] = useState<'' | 'PRE_ADMISSION' | 'UNFIT_ADMISSION'>('')
 
   const [buscaAfastamentos, setBuscaAfastamentos] = useState('')
 
@@ -92,6 +105,7 @@ export default function SaudeOcupacional() {
   // Modais e notificações
   const [modalAgendarAberto, setModalAgendarAberto] = useState(false)
   const [consultaConcluindo, setConsultaConcluindo] = useState<ConsultaOcupacional | null>(null)
+  const [modalCandidatoAberto, setModalCandidatoAberto] = useState(false)
   const [modalAfastamentoAberto, setModalAfastamentoAberto] = useState(false)
   const [modalProfissionalAberto, setModalProfissionalAberto] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -122,6 +136,22 @@ export default function SaudeOcupacional() {
     }
   }, [])
 
+  const carregarColaboradores = useCallback(async (): Promise<Colaborador[]> => {
+    setCarregandoColab(true)
+    setErroColab(null)
+    try {
+      const pag = await getColaboradores({ page: 0, size: 200 })
+      const lista = pag.content ?? []
+      setColaboradores(lista)
+      return lista
+    } catch (e) {
+      setErroColab(getErrorMessage(e))
+      return []
+    } finally {
+      setCarregandoColab(false)
+    }
+  }, [])
+
   const carregarAfastamentos = useCallback(async (exibirCid: boolean) => {
     setCarregandoAfastamentos(true)
     setErroAfastamentos(null)
@@ -139,12 +169,8 @@ export default function SaudeOcupacional() {
   useEffect(() => {
     void carregarEquipe()
     void carregarConsultas()
-    void getColaboradores({ page: 0, size: 200 })
-      .then((p) => setColaboradoresAux(p.content ?? []))
-      .catch(() => {
-        // Mapa auxiliar opcional
-      })
-  }, [carregarEquipe, carregarConsultas])
+    void carregarColaboradores()
+  }, [carregarEquipe, carregarConsultas, carregarColaboradores])
 
   useEffect(() => {
     void carregarAfastamentos(visaoMedica)
@@ -152,15 +178,15 @@ export default function SaudeOcupacional() {
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 4000)
+    const timer = window.setTimeout(() => setToast(null), 5000)
     return () => window.clearTimeout(timer)
   }, [toast])
 
   const mapaColaboradores = useMemo(() => {
     const m = new Map<string, Colaborador>()
-    for (const c of colaboradoresAux) m.set(c.id, c)
+    for (const c of colaboradores) m.set(c.id, c)
     return m
-  }, [colaboradoresAux])
+  }, [colaboradores])
 
   const mapaMedicos = useMemo(() => {
     const m = new Map<string, MembroEquipeMedica>()
@@ -185,17 +211,23 @@ export default function SaudeOcupacional() {
     [mapaMedicos]
   )
 
+  const candidatos = useMemo(
+    () => colaboradores.filter((c) => c.status === 'PRE_ADMISSION' || c.status === 'UNFIT_ADMISSION'),
+    [colaboradores]
+  )
+
   const resumo = useMemo(() => {
     const agendadas = consultas.filter((c) => c.status === 'SCHEDULED').length
     const concluidas = consultas.filter((c) => c.status === 'COMPLETED').length
     const aptos = consultas.filter(
       (c) => c.resultadoAso === 'FIT' || c.resultadoAso === 'FIT_WITH_RESTRICTIONS'
     ).length
+    const preAdmissao = candidatos.filter((c) => c.status === 'PRE_ADMISSION').length
     const diasPerdidos = afastamentos.reduce((acc, a) => acc + (a.totalDias ?? 0), 0)
     const inss = afastamentos.filter((a) => a.encaminhamentoInss).length
     const equipeAtiva = equipe.filter((m) => m.ativo !== false).length
-    return { agendadas, concluidas, aptos, diasPerdidos, inss, equipeAtiva }
-  }, [consultas, afastamentos, equipe])
+    return { agendadas, concluidas, aptos, preAdmissao, diasPerdidos, inss, equipeAtiva }
+  }, [consultas, candidatos, afastamentos, equipe])
 
   // Listas filtradas
   const consultasFiltradas = useMemo(() => {
@@ -213,6 +245,19 @@ export default function SaudeOcupacional() {
       )
     })
   }, [consultas, buscaConsultas, tipoConsultaFiltro, statusConsultaFiltro, obterNomeColaborador, obterInfoMedico])
+
+  const candidatosFiltrados = useMemo(() => {
+    const termo = buscaCandidatos.trim().toLowerCase()
+    return candidatos.filter((c) => {
+      if (statusCandidatoFiltro && c.status !== statusCandidatoFiltro) return false
+      if (!termo) return true
+      return (
+        c.nomeCompleto.toLowerCase().includes(termo) ||
+        c.cargo.toLowerCase().includes(termo) ||
+        c.nomeSetor.toLowerCase().includes(termo)
+      )
+    })
+  }, [candidatos, buscaCandidatos, statusCandidatoFiltro])
 
   const afastamentosFiltrados = useMemo(() => {
     const termo = buscaAfastamentos.trim().toLowerCase()
@@ -237,11 +282,35 @@ export default function SaudeOcupacional() {
     })
   }, [equipe, buscaEquipe, especialidadeFiltro])
 
+  const aoConcluirConsulta = async (concluida: ConsultaOcupacional, tipoOriginal: TipoConsulta) => {
+    const [, listaColabs] = await Promise.all([carregarConsultas(), carregarColaboradores()])
+
+    if (tipoOriginal === 'ASO_ADMISSION') {
+      const colabAtualizado = listaColabs.find((c) => c.id === concluida.colaboradorId)
+      if (concluida.resultadoAso === 'UNFIT') {
+        setToast(
+          `ASO Admissional concluído como Inapto: candidato marcado como Inapto na admissão (sem geração de matrícula).`
+        )
+      } else {
+        const infoMat = colabAtualizado?.matricula ? ` (${colabAtualizado.matricula})` : ''
+        setToast(`ASO Admissional concluído: candidato efetivado com nova matrícula${infoMat}!`)
+      }
+      return
+    }
+
+    setToast(
+      `Atendimento concluído (${
+        concluida.resultadoAso ? RESULTADO_ASO_LABEL[concluida.resultadoAso] : 'ASO emitido'
+      }).`
+    )
+  }
+
   const inputCls =
     'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   const abas: ReadonlyArray<{ id: AbaSaude; rotulo: string; contador: number }> = [
     { id: 'CONSULTAS', rotulo: 'Consultas & ASOs', contador: consultas.length },
+    { id: 'CANDIDATOS', rotulo: 'Candidatos (ASO)', contador: candidatos.length },
     { id: 'AFASTAMENTOS', rotulo: 'Afastamentos & INSS', contador: afastamentos.length },
     { id: 'EQUIPE', rotulo: 'Equipe Médica', contador: equipe.length },
   ]
@@ -256,7 +325,7 @@ export default function SaudeOcupacional() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="status"
-            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+            className="fixed top-5 right-6 z-50 flex max-w-lg items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
             <span>{toast}</span>
@@ -277,7 +346,7 @@ export default function SaudeOcupacional() {
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold tracking-tight text-main">Saúde Ocupacional</h1>
           <p className="mt-0.5 text-sm text-body">
-            Gestão do PCMSO (NR-07), exames ASO, equipe clínica e controle de afastamentos com proteção LGPD
+            Gestão do PCMSO (NR-07), candidatos sem matrícula, prontuário multidisciplinar e controle LGPD
           </p>
         </div>
 
@@ -289,6 +358,16 @@ export default function SaudeOcupacional() {
           >
             <Plus className="h-4 w-4" />
             Agendar Consulta
+          </button>
+        )}
+        {abaAtiva === 'CANDIDATOS' && (
+          <button
+            type="button"
+            onClick={() => setModalCandidatoAberto(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Candidato (ASO)
           </button>
         )}
         {abaAtiva === 'AFASTAMENTOS' && (
@@ -324,21 +403,19 @@ export default function SaudeOcupacional() {
             </p>
           </div>
           <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-            {formatarNumero(resumo.agendadas)} agendada(s) no momento
+            {formatarNumero(resumo.agendadas)} agendada(s) · {formatarNumero(resumo.aptos)} apto(s)
           </p>
         </Card>
 
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
           <div>
-            <IconBox icon={CalendarCheck} cor="emerald" />
-            <p className="mt-3 text-[12.5px] font-semibold text-body">Exames Concluídos</p>
+            <IconBox icon={UserCheck} cor="emerald" />
+            <p className="mt-3 text-[12.5px] font-semibold text-body">Candidatos em Triagem</p>
             <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-              {carregandoConsultas ? '—' : formatarNumero(resumo.concluidas)}
+              {carregandoColab ? '—' : formatarNumero(resumo.preAdmissao)}
             </p>
           </div>
-          <p className="mt-2 text-xs text-muted tabular-nums">
-            {formatarNumero(resumo.aptos)} parecer(es) apto(s)
-          </p>
+          <p className="mt-2 text-xs text-muted">Aguardando conclusão do ASO Admissional</p>
         </Card>
 
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
@@ -357,12 +434,12 @@ export default function SaudeOcupacional() {
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
           <div>
             <IconBox icon={Stethoscope} cor="sky" />
-            <p className="mt-3 text-[12.5px] font-semibold text-body">Equipe Clínica SESMT</p>
+            <p className="mt-3 text-[12.5px] font-semibold text-body">Equipe Multidisciplinar</p>
             <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
               {carregandoEquipe ? '—' : formatarNumero(resumo.equipeAtiva)}
             </p>
           </div>
-          <p className="mt-2 text-xs text-muted">Profissionais habilitados</p>
+          <p className="mt-2 text-xs text-muted">Medicina, Enfermagem, Fono e Psicologia</p>
         </Card>
       </div>
 
@@ -497,18 +574,18 @@ export default function SaudeOcupacional() {
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
                     {[
-                      'Colaborador',
+                      'Colaborador / Candidato',
                       'Médico / Especialidade',
                       'Tipo',
                       'Data / Hora',
                       'Status',
                       'Resultado ASO',
-                      'Ação',
+                      'Ações',
                     ].map((col) => (
                       <th
                         key={col}
                         className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
-                          col === 'Ação' ? 'text-right' : ''
+                          col === 'Ações' ? 'text-right' : ''
                         }`}
                       >
                         {col}
@@ -540,7 +617,7 @@ export default function SaudeOcupacional() {
                           <Skeleton className="h-5 w-24 rounded-full" />
                         </td>
                         <td className="px-4 py-4 text-right">
-                          <Skeleton className="ml-auto h-7 w-24 rounded-full" />
+                          <Skeleton className="ml-auto h-7 w-36 rounded-full" />
                         </td>
                       </tr>
                     ))}
@@ -557,7 +634,7 @@ export default function SaudeOcupacional() {
                             className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            Agendar primeira consulta
+                            Agendar consulta
                           </button>
                         </div>
                       </td>
@@ -567,13 +644,21 @@ export default function SaudeOcupacional() {
                   {!carregandoConsultas &&
                     consultasFiltradas.map((c) => {
                       const nomeColab = obterNomeColaborador(c)
+                      const colabRef = mapaColaboradores.get(c.colaboradorId)
                       const medico = obterInfoMedico(c)
                       return (
                         <tr
                           key={c.id}
                           className="border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
                         >
-                          <td className="px-4 py-3.5 text-sm font-semibold text-main">{nomeColab}</td>
+                          <td className="px-4 py-3.5">
+                            <p className="text-sm font-semibold text-main">{nomeColab}</p>
+                            {colabRef && (
+                              <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">
+                                {colabRef.matricula ?? 'Sem matrícula (Candidato)'}
+                              </p>
+                            )}
+                          </td>
                           <td className="px-4 py-3.5">
                             <p className="text-sm font-medium text-main">{medico.nome}</p>
                             {medico.espRotulo && <p className="mt-0.5 text-xs text-muted">{medico.espRotulo}</p>}
@@ -609,18 +694,26 @@ export default function SaudeOcupacional() {
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-right">
-                            {c.status === 'SCHEDULED' ? (
+                            <div className="inline-flex items-center justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={() => setConsultaConcluindo(c)}
+                                onClick={() => navigate(`/saude/prontuario/${c.colaboradorId}`)}
                                 className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
                               >
-                                <ClipboardCheck className="h-3.5 w-3.5 text-success" />
-                                Concluir
+                                <FileHeart className="h-3.5 w-3.5 text-accent" />
+                                Prontuário
                               </button>
-                            ) : (
-                              <span className="text-xs text-muted">—</span>
-                            )}
+                              {c.status === 'SCHEDULED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConsultaConcluindo(c)}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                                >
+                                  <ClipboardCheck className="h-3.5 w-3.5 text-success" />
+                                  Concluir
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       )
@@ -632,7 +725,194 @@ export default function SaudeOcupacional() {
         </div>
       )}
 
-      {/* ==================== ABA 2: AFASTAMENTOS & INSS ==================== */}
+      {/* ==================== ABA 2: CANDIDATOS (ASO ADMISSIONAL) ==================== */}
+      {abaAtiva === 'CANDIDATOS' && (
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card className="min-w-0 p-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+              <div className="relative md:col-span-6">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+                <input
+                  type="text"
+                  value={buscaCandidatos}
+                  onChange={(e) => setBuscaCandidatos(e.target.value)}
+                  placeholder="Buscar candidato por nome, cargo ou setor..."
+                  aria-label="Buscar candidato por nome, cargo ou setor"
+                  className={`${inputCls} pr-9 pl-10`}
+                />
+                {buscaCandidatos && (
+                  <button
+                    type="button"
+                    onClick={() => setBuscaCandidatos('')}
+                    aria-label="Limpar busca"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-card hover:text-main"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="md:col-span-4">
+                <select
+                  value={statusCandidatoFiltro}
+                  onChange={(e) =>
+                    setStatusCandidatoFiltro(e.target.value as '' | 'PRE_ADMISSION' | 'UNFIT_ADMISSION')
+                  }
+                  aria-label="Filtrar candidatos por status"
+                  className={inputCls}
+                >
+                  <option value="">Todos (Pré-admissão e Inaptos)</option>
+                  <option value="PRE_ADMISSION">Pré-admissão (Aguardando ASO)</option>
+                  <option value="UNFIT_ADMISSION">Inapto na admissão</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end md:col-span-2">
+                <button
+                  type="button"
+                  disabled={!buscaCandidatos.trim() && !statusCandidatoFiltro}
+                  onClick={() => {
+                    setBuscaCandidatos('')
+                    setStatusCandidatoFiltro('')
+                  }}
+                  className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          {erroColab && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk"
+            >
+              <span>{erroColab}</span>
+              <button
+                type="button"
+                onClick={() => void carregarColaboradores()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Tentar novamente
+              </button>
+            </div>
+          )}
+
+          <Card className="min-w-0 overflow-hidden p-0">
+            <div className="min-w-0 overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-line bg-subcard/60">
+                    {['Candidato', 'Matrícula', 'Cargo Pretendido', 'Setor / Turno', 'Status', 'Ação'].map((col) => (
+                      <th
+                        key={col}
+                        className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
+                          col === 'Ação' ? 'text-right' : ''
+                        }`}
+                      >
+                        {col}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {carregandoColab &&
+                    Array.from({ length: 3 }, (_, i) => (
+                      <tr key={i} className="border-b border-line last:border-b-0">
+                        <td className="px-5 py-4">
+                          <Skeleton className="h-4 w-40" />
+                        </td>
+                        <td className="px-5 py-4">
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                        </td>
+                        <td className="px-5 py-4">
+                          <Skeleton className="h-4 w-32" />
+                        </td>
+                        <td className="px-5 py-4">
+                          <Skeleton className="h-4 w-28" />
+                        </td>
+                        <td className="px-5 py-4">
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          <Skeleton className="ml-auto h-7 w-32 rounded-full" />
+                        </td>
+                      </tr>
+                    ))}
+
+                  {!carregandoColab && !erroColab && candidatosFiltrados.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-14 text-center">
+                        <div className="flex flex-col items-center gap-2 text-muted">
+                          <UserCheck className="h-8 w-8 opacity-50" />
+                          <p className="text-sm font-medium">Nenhum candidato em pré-admissão encontrado</p>
+                          <button
+                            type="button"
+                            onClick={() => setModalCandidatoAberto(true)}
+                            className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Novo Candidato (ASO)
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+
+                  {!carregandoColab &&
+                    candidatosFiltrados.map((cand) => (
+                      <tr
+                        key={cand.id}
+                        className="border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
+                      >
+                        <td className="px-5 py-3.5">
+                          <p className="text-sm font-semibold text-main">{cand.nomeCompleto}</p>
+                          {cand.dataAdmissao && (
+                            <p className="mt-0.5 text-xs text-muted tabular-nums">
+                              Previsão: {formatarDataBr(cand.dataAdmissao)}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {cand.matricula ? (
+                            <span className="font-mono text-xs font-semibold text-main tabular-nums">
+                              {cand.matricula}
+                            </span>
+                          ) : (
+                            <Badge tom="neutro">Sem matrícula</Badge>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-body">{cand.cargo}</td>
+                        <td className="px-5 py-3.5 text-sm text-body">
+                          {cand.nomeSetor} · <span className="font-semibold text-main">{cand.turno}</span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <Badge tom={STATUS_COLABORADOR_TOM[cand.status]}>
+                            {STATUS_COLABORADOR_LABEL[cand.status]}
+                          </Badge>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/saude/prontuario/${cand.id}`)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          >
+                            <FileHeart className="h-3.5 w-3.5 text-accent" />
+                            Abrir Prontuário
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* ==================== ABA 3: AFASTAMENTOS & INSS ==================== */}
       {abaAtiva === 'AFASTAMENTOS' && (
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="min-w-0 p-4">
@@ -817,7 +1097,7 @@ export default function SaudeOcupacional() {
         </div>
       )}
 
-      {/* ==================== ABA 3: EQUIPE MÉDICA ==================== */}
+      {/* ==================== ABA 4: EQUIPE MÉDICA ==================== */}
       {abaAtiva === 'EQUIPE' && (
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="min-w-0 p-4">
@@ -828,7 +1108,7 @@ export default function SaudeOcupacional() {
                   type="text"
                   value={buscaEquipe}
                   onChange={(e) => setBuscaEquipe(e.target.value)}
-                  placeholder="Buscar por nome ou registro no conselho (CRM / COREN)..."
+                  placeholder="Buscar por nome ou registro (CRM / COREN / CRFa / CRP)..."
                   aria-label="Buscar profissional por nome ou registro"
                   className={`${inputCls} pr-9 pl-10`}
                 />
@@ -898,16 +1178,20 @@ export default function SaudeOcupacional() {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
-                    {['Profissional', 'Registro no Conselho', 'Especialidade', 'Cadastrado em', 'Status'].map(
-                      (col) => (
-                        <th
-                          key={col}
-                          className="px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted"
-                        >
-                          {col}
-                        </th>
-                      )
-                    )}
+                    {[
+                      'Profissional',
+                      'CRM / COREN / CRFa / CRP',
+                      'Especialidade',
+                      'Cadastrado em',
+                      'Status',
+                    ].map((col) => (
+                      <th
+                        key={col}
+                        className="px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted"
+                      >
+                        {col}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -994,11 +1278,18 @@ export default function SaudeOcupacional() {
         nomeMedico={consultaConcluindo ? obterInfoMedico(consultaConcluindo).nome : ''}
         onFechar={() => setConsultaConcluindo(null)}
         onSucesso={(concluida) => {
-          setToast(
-            `Atendimento concluído (${
-              concluida.resultadoAso ? RESULTADO_ASO_LABEL[concluida.resultadoAso] : 'ASO emitido'
-            }).`
-          )
+          const tipoOriginal = consultaConcluindo?.tipoConsulta ?? concluida.tipoConsulta
+          void aoConcluirConsulta(concluida, tipoOriginal)
+        }}
+      />
+
+      <ModalNovoCandidato
+        aberto={modalCandidatoAberto}
+        equipeMedica={equipe}
+        onFechar={() => setModalCandidatoAberto(false)}
+        onSucesso={(prontuario) => {
+          setToast(`Candidato "${prontuario.nomeCompleto}" registrado em pré-admissão (sem matrícula).`)
+          void carregarColaboradores()
           void carregarConsultas()
         }}
       />
@@ -1013,6 +1304,7 @@ export default function SaudeOcupacional() {
               : `Afastamento de ${af.nomeColaborador} registrado (${af.totalDias} dia(s)).`
           )
           void carregarAfastamentos(visaoMedica)
+          void carregarColaboradores()
         }}
       />
 
@@ -1020,7 +1312,7 @@ export default function SaudeOcupacional() {
         aberto={modalProfissionalAberto}
         onFechar={() => setModalProfissionalAberto(false)}
         onSucesso={(m) => {
-          setToast(`Profissional "${m.nomeCompleto}" cadastrado na equipe médica.`)
+          setToast(`Profissional "${m.nomeCompleto}" cadastrado na equipe clínica.`)
           void carregarEquipe()
         }}
       />

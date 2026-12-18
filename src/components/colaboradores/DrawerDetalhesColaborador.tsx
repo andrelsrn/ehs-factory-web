@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Briefcase, Building2, Calendar, Clock, Hash, Pencil, RefreshCw, User, X } from 'lucide-react'
+import { Briefcase, Building2, Calendar, Clock, FileHeart, Hash, Pencil, RefreshCw, User, X } from 'lucide-react'
 import { getColaboradorPorId, getErrorMessage } from '../../services/api'
 import type { Colaborador } from '../../services/api'
 import { Badge } from '../ui/Badge'
@@ -20,6 +21,7 @@ interface DrawerDetalhesColaboradorProps {
 }
 
 export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }: DrawerDetalhesColaboradorProps) {
+  const navigate = useNavigate()
   const [colaborador, setColaborador] = useState<Colaborador | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -129,7 +131,7 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                         <p className="text-base font-bold text-main">{colaborador.nomeCompleto}</p>
                         <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-muted tabular-nums">
                           <Hash className="h-3.5 w-3.5" />
-                          {colaborador.matricula}
+                          {colaborador.matricula ?? 'Sem matrícula'}
                         </p>
                       </div>
                       <Badge tom={STATUS_COLABORADOR_TOM[colaborador.status]}>
@@ -170,12 +172,26 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                           Admissão &amp; Tempo de Casa
                         </dt>
                         <dd className="mt-0.5 text-sm font-semibold text-main tabular-nums">
-                          {formatarDataBr(colaborador.dataAdmissao)} · {formatarNumero(colaborador.diasDeCasaAtuais)}{' '}
-                          dias
+                          {formatarDataBr(colaborador.dataAdmissao)} ·{' '}
+                          {colaborador.diasDeCasaAtuais !== null
+                            ? `${formatarNumero(colaborador.diasDeCasaAtuais)} dias`
+                            : 'Aguardando ASO'}
                         </dd>
                       </div>
                     </div>
                   </dl>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFechar()
+                      navigate(`/saude/prontuario/${colaborador.id}`)
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main transition-colors hover:border-line-strong"
+                  >
+                    <FileHeart className="h-4 w-4 text-accent" />
+                    Abrir Prontuário Digital de Saúde
+                  </button>
                 </div>
               )}
             </div>
