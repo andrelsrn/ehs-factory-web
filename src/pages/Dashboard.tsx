@@ -105,19 +105,19 @@ function TooltipSetor({ active, payload }: TooltipContentProps) {
   if (!item) return null
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#061326] px-3.5 py-2.5 text-xs text-zinc-100 shadow-lg">
-      <p className="mb-1.5 text-sm font-bold text-white">{item.nomeSetor}</p>
+    <div className="rounded-xl border border-slate-700/80 bg-[#0B1220] px-3.5 py-2.5 text-xs text-[#F1F5F9] shadow-xl">
+      <p className="mb-1.5 text-sm font-bold text-[#F1F5F9]">{item.nomeSetor}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <p className="flex items-center justify-between gap-4">
-          <span className="font-sans text-zinc-400">Grau de Risco:</span>
+          <span className="font-sans text-[#94A3B8]">Grau de Risco:</span>
           <span className="font-semibold text-amber-400">{formatarNumero(item.grauRisco)}</span>
         </p>
         <p className="flex items-center justify-between gap-4">
-          <span className="font-sans text-zinc-400">Total de Acidentes:</span>
+          <span className="font-sans text-[#94A3B8]">Total de Acidentes:</span>
           <span className="font-semibold text-sky-400">{formatarNumero(item.totalAcidentes)}</span>
         </p>
         <p className="flex items-center justify-between gap-4">
-          <span className="font-sans text-zinc-400">Com Afastamento:</span>
+          <span className="font-sans text-[#94A3B8]">Com Afastamento:</span>
           <span className="font-semibold text-red-400">{formatarNumero(item.acidentesComAfastamento)}</span>
         </p>
       </div>
@@ -131,12 +131,12 @@ function TooltipParteCorpo({ active, payload }: TooltipContentProps) {
   if (!item) return null
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#061326] px-3.5 py-2.5 text-xs text-zinc-100 shadow-lg">
-      <p className="font-bold text-white">{item.parteCorpo}</p>
+    <div className="rounded-xl border border-slate-700/80 bg-[#0B1220] px-3.5 py-2.5 text-xs text-[#F1F5F9] shadow-xl">
+      <p className="font-bold text-[#F1F5F9]">{item.parteCorpo}</p>
       <p className="mb-1.5 text-[11px] text-sky-300">{formatarGrupoAnatomico(item.grupoAnatomico)}</p>
-      <p className="font-mono tabular-nums text-zinc-200">
-        <span className="font-sans text-zinc-400">Ocorrências: </span>
-        <span className="font-semibold text-white">
+      <p className="font-mono tabular-nums text-[#F1F5F9]">
+        <span className="font-sans text-[#94A3B8]">Ocorrências: </span>
+        <span className="font-semibold text-[#F1F5F9]">
           {formatarNumero(item.quantidadeAcidentes)} ({formatarPercentual(item.percentual)})
         </span>
       </p>
@@ -413,7 +413,7 @@ export default function Dashboard() {
               </div>
             ) : resumoOp && resumoOp.diasSemAcidenteComAfastamento !== null ? (
               <div className="mt-2 flex items-baseline gap-2.5">
-                <span className="font-mono text-5xl font-bold tracking-tight text-white tabular-nums">
+                <span className="font-mono text-5xl font-bold tracking-tight text-[#F1F5F9] tabular-nums">
                   {formatarNumero(resumoOp.diasSemAcidenteComAfastamento)}
                 </span>
                 <span className="text-sm font-semibold text-[#6EE7B7]">
@@ -421,7 +421,7 @@ export default function Dashboard() {
                 </span>
               </div>
             ) : (
-              <p className="mt-3 text-lg font-bold tracking-tight text-white">Sem registro c/ afastamento</p>
+              <p className="mt-3 text-lg font-bold tracking-tight text-[#F1F5F9]">Sem registro c/ afastamento</p>
             )}
 
             {!carregando && (

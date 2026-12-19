@@ -37,9 +37,9 @@ export const CORES_GRAFICO: Record<Tema, CoresGrafico> = {
   dark: {
     ancora: '#38BDF8',
     risco: '#EF4444',
-    eixo: '#A9BBD1',
-    grade: 'rgba(255,255,255,0.08)',
-    cursor: 'rgba(255,255,255,0.05)',
-    paleta: ['#38BDF8', '#10B981', '#F59E0B', '#EF4444', '#A9BBD1'],
+    eixo: '#94A3B8',
+    grade: 'rgba(148,163,184,0.14)',
+    cursor: 'rgba(148,163,184,0.08)',
+    paleta: ['#38BDF8', '#10B981', '#F59E0B', '#EF4444', '#94A3B8'],
   },
 }

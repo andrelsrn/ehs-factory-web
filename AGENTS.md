@@ -19,16 +19,17 @@ Plataforma SaaS de Saúde, Segurança e Melhoria Contínua. Título do app: `Orb
 ### Paleta
 | Papel | Claro | Escuro |
 |---|---|---|
-| Fundo da aplicação | `#F8FAFC` | `#061326` |
-| Cartões | `#FFFFFF` (borda `#E2E8F0`) | `#0B2545` (borda `rgba(255,255,255,0.08)`) |
-| Sub-cartões / inputs | `#F1F5F9` | `#102F56` |
-| Primária / Âncora (logo, menu ativo, botão principal, card destaque) | `#0B2545` | card destaque em gradiente `#102F56`→`#0B2545`; menu ativo/botão em `#38BDF8` |
+| Fundo da aplicação | `#F8FAFC` | `#0F172A` (Slate 900) |
+| Sidebar | `#FFFFFF` (borda `#E2E8F0`) | `#0B1220` (borda `slate-800` `#1E293B`) |
+| Cartões / modais / tabelas | `#FFFFFF` (borda `#E2E8F0`) | `#1E293B` (Slate 800, borda `slate-700/60`, sem sombras pesadas) |
+| Sub-cartões / inputs | `#F1F5F9` | `#152033` |
+| Primária / Âncora (logo, menu ativo, botão principal, card destaque) | `#0B2545` | `#0B2545` preservado como destaque de marca (card Hero); menu ativo/botão em `#38BDF8` |
 | Saúde & Segurança / Prevenção (Kaizens, ativo/apto) | `#10B981` | `#10B981` |
 | Clínico / Acento (ASO, gráficos secundários) | `#38BDF8` | `#38BDF8` |
 | Alerta / Atenção (EPIs vencendo em 15d) | `#F59E0B` | `#F59E0B` |
 | Crítico / Ocorrências (acidentes, afastamentos, risco alto) | `#EF4444` | `#EF4444` |
 
-Texto: principal `#0B2545` (claro) / `#F1F5F9` (escuro); secundário `#475569` / `#A9BBD1`. Vermelho **somente** para acidente/risco; âmbar para alertas de EPI; verde para ok/prevenção. Em texto sobre fundo claro o âmbar usa `#B45309` (token `text-warn`) por legibilidade.
+Texto: principal `#0B2545` (claro) / `#F1F5F9` (escuro, evitando `#FFFFFF` puro em excesso); secundário `#475569` / `#94A3B8`. Vermelho **somente** para acidente/risco; âmbar para alertas de EPI; verde para ok/prevenção. Em texto sobre fundo claro o âmbar usa `#B45309` (token `text-warn`) por legibilidade.
 
 ### Regras gerais
 - **Tokens, não hex:** use os tokens Tailwind ligados às variáveis de `src/index.css` (`bg-page`, `bg-card`, `bg-subcard`, `border-line`, `text-main`, `text-body`, `text-muted`, `bg-anchor text-anchor-text`, `bg-brand`, `text-accent`, `text-success`, `bg-mint text-mint-text`, `text-risk bg-risk-bg`, `text-warn bg-warn-bg`, `shadow-card`, `shadow-hover`). Reutilize `src/components/ui/` (`Card`, `Badge`/`BadgeRisco`, `IconBox`, `Skeleton`, `ChartTooltip`, `OrbisLogo`).

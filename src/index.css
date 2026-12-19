@@ -3,9 +3,11 @@
 /* O modo escuro é controlado por [data-theme="dark"] no <html> */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ================= ORBIS — TEMA CLARO (padrão) ================= */
+/* ================= ORBIS — TEMA CLARO (padrão, intacto) ================= */
 :root {
   --bg-page: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --border-sidebar: #e2e8f0;
   --bg-card: #ffffff;
   --bg-subcard: #f1f5f9;
   --border-subtle: #e2e8f0;
@@ -37,37 +39,42 @@
   --logo-ring: #0b2545;
 }
 
-/* ================= ORBIS — TEMA ESCURO ================= */
+/* ================= ORBIS — TEMA ESCURO (Slate suave e legível) ================= */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-page: #061326;
-  --bg-card: #0b2545;
-  --bg-subcard: #102f56;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --sh-card: 0 10px 28px rgba(0, 0, 0, 0.35);
-  --sh-hover: 0 16px 34px rgba(0, 0, 0, 0.5);
+  --bg-page: #0f172a; /* Slate 900 */
+  --bg-sidebar: #0b1220;
+  --border-sidebar: #1e293b; /* slate-800 */
+  --bg-card: #1e293b; /* Slate 800 */
+  --bg-subcard: #152033; /* Superfície interna sutil entre sidebar e card */
+  --border-subtle: rgba(51, 65, 85, 0.6); /* slate-700/60 */
+  --border-strong: rgba(71, 85, 105, 0.85); /* slate-600/85 */
+  --sh-card: 0 1px 2px rgba(2, 6, 23, 0.18);
+  --sh-hover: 0 8px 20px rgba(2, 6, 23, 0.28);
 
+  --brand: #0b2545;
   --anchor: #38bdf8;
-  --anchor-text: #061326;
+  --anchor-text: #0f172a;
   --accent: #38bdf8;
+  --success: #10b981;
   --mint: rgba(16, 185, 129, 0.16);
   --mint-text: #6ee7b7;
-  --text-main: #f1f5f9;
-  --text-slate: #a9bbd1;
-  --text-muted: #7b92ad;
+  --text-main: #f1f5f9; /* Slate 100 — sem branco puro excessivo */
+  --text-slate: #94a3b8; /* Slate 400 */
+  --text-muted: #8496ae;
 
-  --featured-bg: linear-gradient(145deg, #102f56 0%, #0b2545 100%);
-  --featured-border: rgba(56, 189, 248, 0.4);
+  /* Azul-marinho #0B2545 preservado como destaque de marca */
+  --featured-bg: linear-gradient(145deg, #0b2545 0%, #0f3460 100%);
+  --featured-border: rgba(56, 189, 248, 0.32);
   --featured-label: #bae6fd;
-  --featured-val: #ffffff;
+  --featured-val: #f1f5f9;
 
-  --risk: #ef4444;
+  --risk: #f87171;
   --risk-bg: rgba(239, 68, 68, 0.16);
-  --warn: #f59e0b;
+  --warn: #fbbf24;
   --warn-bg: rgba(245, 158, 11, 0.16);
 
-  --logo-ring: #ffffff;
+  --logo-ring: #f1f5f9;
 }
 
 @theme inline {
@@ -75,6 +82,8 @@
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --color-page: var(--bg-page);
+  --color-sidebar: var(--bg-sidebar);
+  --color-sidebar-line: var(--border-sidebar);
   --color-card: var(--bg-card);
   --color-subcard: var(--bg-subcard);
   --color-line: var(--border-subtle);

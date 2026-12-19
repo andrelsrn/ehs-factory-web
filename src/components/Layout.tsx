@@ -75,7 +75,7 @@ function Sidebar() {
       initial={false}
       animate={{ width: aberto ? 236 : 60 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="sticky top-5 flex h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-line bg-card p-2.5 shadow-card"
+      className="sticky top-5 flex h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-sidebar-line bg-sidebar p-2.5 shadow-card"
     >
       {/* Marca + toggle */}
       <div className={`flex border-b border-line pb-2.5 ${aberto ? 'items-center justify-between pl-1' : 'flex-col items-center gap-2.5'}`}>
