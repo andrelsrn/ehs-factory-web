@@ -5,15 +5,11 @@ import { motion } from 'framer-motion'
 import {
   AlertTriangle,
   ArrowUpRight,
-  CalendarClock,
   Clock,
   FileHeart,
   HardHat,
-  HeartPulse,
   Lightbulb,
-  Plus,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -23,7 +19,10 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   LabelList,
+  Legend,
+  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -32,21 +31,21 @@ import {
   YAxis,
 } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
-import {
-  getAcidentes,
-  getConsultas,
-  getDashboard,
-  getErrorMessage,
-} from '../services/api'
+import { getConsultas, getDashboard, getErrorMessage } from '../services/api'
 import type {
-  Acidente,
   AcidentePorParteCorpo,
   AcidentePorSetor,
+  ComparativoPeriodoAnterior,
   ConsultaOcupacional,
-  DashboardResponse,
+  DashboardCompletoResponse,
   KpisGerais,
+  ResumoOperacionalDashboard,
 } from '../services/api'
-import { formatarNumero, formatarPercentual } from '../utils/dashboard'
+import {
+  formatarMesReferencia,
+  formatarNumero,
+  formatarPercentual,
+} from '../utils/dashboard'
 import { formatarDataBr, hojeIso } from '../utils/colaboradores'
 import { formatarGrupoAnatomico } from '../utils/acidentes'
 import {
@@ -55,6 +54,7 @@ import {
   TIPO_CONSULTA_LABEL,
 } from '../utils/saude'
 import { Badge } from '../components/ui/Badge'
+import type { TomSemantico } from '../components/ui/Badge'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -66,44 +66,6 @@ function saudacao(): string {
   if (h < 12) return 'Bom dia'
   if (h < 18) return 'Boa tarde'
   return 'Boa noite'
-}
-
-/** Calcula os dias corridos desde o último acidente com afastamento ou fatal. */
-function calcularRecordeSemAfastamento(acidentes: Acidente[]): {
-  diasSemAcidente: number | null
-  ultimaDataIso: string | null
-  ultimoProtocolo: string | null
-} {
-  const comAfastamento = acidentes.filter(
-    (a) => (a.gravidade === 'WITH_LEAVE' || a.gravidade === 'FATAL') && Boolean(a.dataHoraOcorrencia)
-  )
-  if (comAfastamento.length === 0) {
-    return { diasSemAcidente: null, ultimaDataIso: null, ultimoProtocolo: null }
-  }
-
-  const maisRecente = [...comAfastamento].sort((a, b) =>
-    b.dataHoraOcorrencia.localeCompare(a.dataHoraOcorrencia)
-  )[0]
-
-  const [ano, mes, dia] = maisRecente.dataHoraOcorrencia.slice(0, 10).split('-').map(Number)
-  if (!ano || !mes || !dia) {
-    return {
-      diasSemAcidente: null,
-      ultimaDataIso: maisRecente.dataHoraOcorrencia,
-      ultimoProtocolo: maisRecente.numeroProtocolo,
-    }
-  }
-
-  const agora = new Date()
-  const hojeUtc = Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())
-  const acidenteUtc = Date.UTC(ano, mes - 1, dia)
-  const diffDias = Math.max(0, Math.round((hojeUtc - acidenteUtc) / 86_400_000))
-
-  return {
-    diasSemAcidente: diffDias,
-    ultimaDataIso: maisRecente.dataHoraOcorrencia.slice(0, 10),
-    ultimoProtocolo: maisRecente.numeroProtocolo,
-  }
 }
 
 function SemDados({ mensagem = 'Sem registros no período' }: { mensagem?: string }) {
@@ -182,6 +144,17 @@ function TooltipParteCorpo({ active, payload }: TooltipContentProps) {
   )
 }
 
+function badgeVariacao(variacao: number | undefined): { texto: string; tom: TomSemantico } | null {
+  if (variacao === undefined || variacao === null) return null
+  if (variacao > 0) {
+    return { texto: `▲ +${formatarNumero(variacao)} vs. período ant.`, tom: 'perigo' }
+  }
+  if (variacao < 0) {
+    return { texto: `▼ ${formatarNumero(variacao)} vs. período ant.`, tom: 'sucesso' }
+  }
+  return { texto: '= 0 vs. período ant.', tom: 'neutro' }
+}
+
 interface CartaoKpi {
   titulo: string
   valor: number
@@ -189,12 +162,18 @@ interface CartaoKpi {
   icon: ComponentType<{ className?: string }>
   cor: 'sky' | 'red' | 'amber' | 'emerald'
   destino: string
+  comparativo?: { texto: string; tom: TomSemantico } | null
 }
 
-function montarKpis(k: KpisGerais): CartaoKpi[] {
+function montarKpis(
+  k: KpisGerais,
+  resumoOp?: ResumoOperacionalDashboard,
+  comp?: ComparativoPeriodoAnterior
+): CartaoKpi[] {
   const n = formatarNumero
   const efetivoTotal = k.colaboradoresAtivos + k.colaboradoresAfastados
   const percentualAfastados = efetivoTotal > 0 ? (k.colaboradoresAfastados / efetivoTotal) * 100 : 0
+  const ptsReba = resumoOp?.pontosRiscoErgonomicoReduzidos ?? 0
 
   return [
     {
@@ -212,6 +191,7 @@ function montarKpis(k: KpisGerais): CartaoKpi[] {
       icon: AlertTriangle,
       cor: 'red',
       destino: '/acidentes',
+      comparativo: badgeVariacao(comp?.variacaoAcidentes),
     },
     {
       titulo: 'EPIs a Vencer (15d)',
@@ -224,7 +204,7 @@ function montarKpis(k: KpisGerais): CartaoKpi[] {
     {
       titulo: 'Kaizens (Seg. e Ergonomia)',
       valor: k.kaizensImplantados,
-      subtitulo: 'Melhorias implantadas',
+      subtitulo: `-${n(ptsReba)} pts REBA reduzidos`,
       icon: Lightbulb,
       cor: 'emerald',
       destino: '/kaizens',
@@ -238,19 +218,15 @@ export default function Dashboard() {
   const cores = CORES_GRAFICO[tema]
   const eixo = { fontSize: 12, fill: cores.eixo }
 
-  // Filtros e estado principal do Dashboard (/api/v1/dashboard)
+  // Estado principal (/api/v1/dashboard)
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [exibirSetoresZerados, setExibirSetoresZerados] = useState(true)
-  const [dados, setDados] = useState<DashboardResponse | null>(null)
+  const [dados, setDados] = useState<DashboardCompletoResponse | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  // Telemetria complementar: Acidentes (/api/v1/acidentes) e Consultas (/api/v1/saude/consultas)
-  const [acidentes, setAcidentes] = useState<Acidente[]>([])
-  const [carregandoAcidentes, setCarregandoAcidentes] = useState(true)
-  const [erroAcidentes, setErroAcidentes] = useState<string | null>(null)
-
+  // Agenda clínica do dia (/api/v1/saude/consultas)
   const [consultas, setConsultas] = useState<ConsultaOcupacional[]>([])
   const [carregandoConsultas, setCarregandoConsultas] = useState(true)
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
@@ -267,33 +243,22 @@ export default function Dashboard() {
     }
   }, [])
 
-  const carregarTelemetriaViva = useCallback(async () => {
-    setCarregandoAcidentes(true)
-    setErroAcidentes(null)
+  const carregarAgenda = useCallback(async () => {
     setCarregandoConsultas(true)
     setErroConsultas(null)
-
-    const [resAcidentes, resConsultas] = await Promise.allSettled([getAcidentes(), getConsultas()])
-
-    if (resAcidentes.status === 'fulfilled') {
-      setAcidentes(resAcidentes.value)
-    } else {
-      setErroAcidentes(getErrorMessage(resAcidentes.reason))
+    try {
+      setConsultas(await getConsultas())
+    } catch (e) {
+      setErroConsultas(getErrorMessage(e))
+    } finally {
+      setCarregandoConsultas(false)
     }
-    setCarregandoAcidentes(false)
-
-    if (resConsultas.status === 'fulfilled') {
-      setConsultas(resConsultas.value)
-    } else {
-      setErroConsultas(getErrorMessage(resConsultas.reason))
-    }
-    setCarregandoConsultas(false)
   }, [])
 
   useEffect(() => {
     void carregarDashboard('', '')
-    void carregarTelemetriaViva()
-  }, [carregarDashboard, carregarTelemetriaViva])
+    void carregarAgenda()
+  }, [carregarDashboard, carregarAgenda])
 
   const limpar = () => {
     setDataInicio('')
@@ -301,16 +266,29 @@ export default function Dashboard() {
     void carregarDashboard('', '')
   }
 
-  const recordeSeguranca = useMemo(() => calcularRecordeSemAfastamento(acidentes), [acidentes])
-
   const hojeData = hojeIso()
-  const atendimentosHoje = useMemo(() => {
+  const atendimentosHojeLista = useMemo(() => {
     return consultas
       .filter((c) => (c.agendadaPara ?? '').slice(0, 10) === hojeData)
       .sort((a, b) => a.agendadaPara.localeCompare(b.agendadaPara))
   }, [consultas, hojeData])
 
-  const kpis = dados?.kpisGerais ? montarKpis(dados.kpisGerais) : []
+  const resumoOp = dados?.resumoOperacional
+  const qtdAtendimentosHoje = resumoOp?.atendimentosHoje ?? atendimentosHojeLista.length
+
+  const kpis = dados?.kpisGerais
+    ? montarKpis(dados.kpisGerais, dados.resumoOperacional, dados.comparativoPeriodoAnterior)
+    : []
+
+  const dadosTendencia = useMemo(
+    () =>
+      (dados?.tendenciaMensal ?? []).map((item) => ({
+        ...item,
+        mesCurto: formatarMesReferencia(item.mesReferencia),
+      })),
+    [dados]
+  )
+
   const todosSetores = dados?.acidentesPorSetor ?? []
   const temSetoresZerados = todosSetores.some((s) => s.totalAcidentes === 0)
   const setores = exibirSetoresZerados ? todosSetores : todosSetores.filter((s) => s.totalAcidentes > 0)
@@ -320,6 +298,11 @@ export default function Dashboard() {
     ...item,
     rotuloValor: `${formatarNumero(item.quantidadeAcidentes)} (${formatarPercentual(item.percentual)})`,
   }))
+
+  const diasSemana = dados?.acidentesPorDiaSemana ?? []
+  const turnos = dados?.acidentesPorTurno ?? []
+  const totalAcidentesTurnos = turnos.reduce((acc, t) => acc + t.totalAcidentes, 0)
+  const maxTurno = Math.max(1, ...turnos.map((t) => t.totalAcidentes))
   const tempoCasa = dados?.acidentesPorTempoCasa ?? []
 
   const inputCls =
@@ -396,7 +379,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* ==================== FAIXA 1: HERO DE SEGURANÇA + GRADE 2x2 KPIs ==================== */}
+      {/* ==================== FAIXA 1: HERO DE FÁBRICA + GRADE 2x2 KPIs ==================== */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Bloco Hero (xl:col-span-4) — Dias Sem Acidentes com Afastamento */}
         <motion.div
@@ -405,7 +388,6 @@ export default function Dashboard() {
           style={{ background: 'linear-gradient(145deg, #0B2545 0%, #0F3460 100%)' }}
           className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[26px] border border-[#10B981]/35 p-[22px] shadow-[0_10px_28px_rgba(11,37,69,0.2)] xl:col-span-4"
         >
-          {/* Brilho esmeralda decorativo sutil */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-[#10B981]/15 blur-2xl"
@@ -415,7 +397,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/15 px-3 py-1 text-[11px] font-bold text-[#6EE7B7]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-                Marco de Segurança
+                Operação de Fábrica
               </span>
               <span className="h-2.5 w-2.5 rounded-full bg-[#10B981] shadow-[0_0_10px_#10B981]" />
             </div>
@@ -424,55 +406,50 @@ export default function Dashboard() {
               Dias Sem Acidentes c/ Afastamento
             </p>
 
-            {carregandoAcidentes ? (
+            {carregando ? (
               <div className="mt-3 space-y-2">
                 <Skeleton className="h-12 w-32 bg-white/15" />
                 <Skeleton className="h-3.5 w-48 bg-white/15" />
               </div>
-            ) : erroAcidentes ? (
-              <div className="mt-3">
-                <p className="text-xs text-rose-300">{erroAcidentes}</p>
-                <button
-                  type="button"
-                  onClick={() => void carregarTelemetriaViva()}
-                  className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Recarregar
-                </button>
-              </div>
-            ) : recordeSeguranca.diasSemAcidente !== null ? (
+            ) : resumoOp && resumoOp.diasSemAcidenteComAfastamento !== null ? (
               <div className="mt-2 flex items-baseline gap-2.5">
                 <span className="font-mono text-5xl font-bold tracking-tight text-white tabular-nums">
-                  {formatarNumero(recordeSeguranca.diasSemAcidente)}
+                  {formatarNumero(resumoOp.diasSemAcidenteComAfastamento)}
                 </span>
                 <span className="text-sm font-semibold text-[#6EE7B7]">
-                  {recordeSeguranca.diasSemAcidente === 1 ? 'dia consecutivo' : 'dias consecutivos'}
+                  {resumoOp.diasSemAcidenteComAfastamento === 1 ? 'dia consecutivo' : 'dias consecutivos'}
                 </span>
               </div>
             ) : (
-              <p className="mt-3 text-lg font-bold tracking-tight text-white">
-                Nenhum acidente c/ afastamento
+              <p className="mt-3 text-lg font-bold tracking-tight text-white">Sem registro c/ afastamento</p>
+            )}
+
+            {!carregando && (
+              <p className="mt-1.5 text-xs text-sky-100/75 tabular-nums">
+                {resumoOp?.ultimoAcidenteComAfastamento
+                  ? `Último registro c/ afastamento: ${formatarDataBr(resumoOp.ultimoAcidenteComAfastamento)}`
+                  : 'Nenhum afastamento registrado na base'}
               </p>
             )}
           </div>
 
-          <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5">
-            <span className="text-xs text-sky-100/75 tabular-nums">
-              {carregandoAcidentes
-                ? 'Verificando histórico...'
-                : recordeSeguranca.ultimaDataIso
-                  ? `Último registro: ${formatarDataBr(recordeSeguranca.ultimaDataIso)}`
-                  : 'Zero afastamentos no histórico'}
-            </span>
-
+          {/* Rodapé compacto do Hero: Atendimentos hoje + Razão QA/ACD */}
+          <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-xs">
             <Link
-              to="/acidentes"
-              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#10B981]/50 hover:bg-[#10B981]/20"
+              to="/saude"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
             >
-              <Plus className="h-3.5 w-3.5 text-[#10B981]" />
-              Registrar Acidente
+              <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
+              <span>atendimento(s) hoje</span>
             </Link>
+
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-sky-100/85 tabular-nums">
+              Razão QA/ACD:{' '}
+              <strong className="font-mono text-white">
+                {formatarNumero(resumoOp?.razaoQuaseAcidentePorAcidente ?? 0)}
+              </strong>
+            </span>
           </div>
         </motion.div>
 
@@ -512,9 +489,16 @@ export default function Dashboard() {
                 className="group min-w-0 cursor-pointer text-left outline-none"
               >
                 <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-2">
                     <IconBox icon={kpi.icon} cor={kpi.cor} />
-                    <ArrowUpRight className="h-4 w-4 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
+                    <div className="flex items-center gap-2">
+                      {kpi.comparativo && (
+                        <Badge tom={kpi.comparativo.tom}>
+                          <span className="font-mono tabular-nums">{kpi.comparativo.texto}</span>
+                        </Badge>
+                      )}
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
+                    </div>
                   </div>
 
                   <div className="mt-3">
@@ -531,7 +515,179 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ==================== FAIXA 2: GRÁFICOS ANALÍTICOS (7 / 5) ==================== */}
+      {/* ==================== FAIXA 2: TENDÊNCIA MENSAL (8) + ATENDIMENTOS DE HOJE (4) ==================== */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Esquerda (lg:col-span-8) — Tendência Mensal */}
+        <PainelGrafico
+          titulo="Tendência Mensal de Segurança & Afastamentos"
+          subtitulo="Evolução de acidentes, quase-acidentes e dias perdidos"
+          carregando={carregando}
+          altura={280}
+          extra={
+            dados?.kpisGerais ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                <Badge tom="alerta">
+                  {formatarNumero(dados.kpisGerais.totalDiasPerdidosAfastamento)} dias perdidos
+                </Badge>
+                {dados.kpisGerais.encaminhamentosInss > 0 && (
+                  <Badge tom="perigo">{formatarNumero(dados.kpisGerais.encaminhamentosInss)} INSS</Badge>
+                )}
+              </div>
+            ) : undefined
+          }
+          className="lg:col-span-8"
+        >
+          {dadosTendencia.length === 0 ? (
+            <SemDados />
+          ) : (
+            <div className="h-[280px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={280}>
+                <ComposedChart data={dadosTendencia} margin={{ top: 10, right: 12, left: -8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} vertical={false} />
+                  <XAxis dataKey="mesCurto" tick={eixo} axisLine={false} tickLine={false} />
+                  <YAxis yAxisId="esq" allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
+                  <YAxis
+                    yAxisId="dir"
+                    orientation="right"
+                    allowDecimals={false}
+                    tick={eixo}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={ChartTooltip} cursor={{ fill: cores.cursor }} />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
+                  <Bar
+                    yAxisId="dir"
+                    dataKey="diasPerdidos"
+                    name="Dias Perdidos"
+                    fill="#F59E0B"
+                    fillOpacity={0.28}
+                    barSize={22}
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="esq"
+                    type="monotone"
+                    dataKey="acidentes"
+                    name="Acidentes"
+                    stroke="#EF4444"
+                    strokeWidth={2.5}
+                    dot={{ r: 3.5, fill: '#EF4444' }}
+                    activeDot={{ r: 5 }}
+                  />
+                  <Line
+                    yAxisId="esq"
+                    type="monotone"
+                    dataKey="quaseAcidentes"
+                    name="Quase-Acidentes"
+                    stroke="#38BDF8"
+                    strokeWidth={2.2}
+                    strokeDasharray="5 5"
+                    dot={{ r: 3, fill: '#38BDF8' }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </PainelGrafico>
+
+        {/* Direita (lg:col-span-4) — Atendimentos de Hoje (Saúde) */}
+        <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-4">
+          <CardHeader
+            titulo="Atendimentos de Hoje"
+            subtitulo={`Agenda clínica (${formatarDataBr(hojeData)})`}
+            extra={
+              <Badge tom={qtdAtendimentosHoje > 0 ? 'info' : 'neutro'}>
+                <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>&nbsp;hoje
+              </Badge>
+            }
+          />
+
+          {carregandoConsultas ? (
+            <div className="space-y-3">
+              <Skeleton className="h-16 w-full rounded-2xl" />
+              <Skeleton className="h-16 w-full rounded-2xl" />
+            </div>
+          ) : erroConsultas ? (
+            <div className="rounded-2xl border border-risk/25 bg-risk-bg p-3.5 text-xs text-risk">
+              <p className="font-semibold">{erroConsultas}</p>
+              <button
+                type="button"
+                onClick={() => void carregarAgenda()}
+                className="mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Tentar novamente
+              </button>
+            </div>
+          ) : atendimentosHojeLista.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-8 text-center">
+              <Stethoscope className="h-8 w-8 text-muted opacity-45" />
+              <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
+              <Link
+                to="/saude"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+              >
+                Ir para Saúde Ocupacional
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col justify-between gap-3">
+              <ul className="max-h-[230px] space-y-2.5 overflow-y-auto pr-1">
+                {atendimentosHojeLista.map((consulta) => {
+                  const horario = (consulta.agendadaPara ?? '').slice(11, 16) || '—'
+                  return (
+                    <li
+                      key={consulta.id}
+                      className="rounded-2xl border border-line bg-subcard p-3 transition-colors hover:border-line-strong"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-card px-2 py-0.5 font-mono text-xs font-bold text-main tabular-nums">
+                              <Clock className="h-3 w-3 text-accent" />
+                              {horario}
+                            </span>
+                            <p className="truncate text-sm font-bold text-main">
+                              {consulta.nomeColaborador ?? 'Colaborador'}
+                            </p>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-body">
+                            {TIPO_CONSULTA_LABEL[consulta.tipoConsulta] ?? consulta.tipoConsulta}
+                            {consulta.nomeMedico ? ` · ${consulta.nomeMedico}` : ''}
+                          </p>
+                        </div>
+
+                        <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
+                          {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-2.5 flex justify-end border-t border-line pt-2">
+                        <Link
+                          to={`/saude/prontuario/${consulta.colaboradorId}`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline"
+                        >
+                          <FileHeart className="h-3.5 w-3.5" />
+                          Prontuário
+                        </Link>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              <div className="border-t border-line pt-2.5 text-right">
+                <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
+                  Ver agenda completa →
+                </Link>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* ==================== FAIXA 3: GRÁFICOS OPERACIONAIS (7 / 5) ==================== */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <PainelGrafico
           titulo="Acidentes por Setor"
@@ -631,123 +787,108 @@ export default function Dashboard() {
         </PainelGrafico>
       </div>
 
-      {/* ==================== FAIXA 3: AGENDA DE HOJE (4) + TEMPO DE CASA (5) + SAÚDE (3) ==================== */}
+      {/* ==================== FAIXA 4: DIA DA SEMANA (4) + TURNO (3) + TEMPO DE CASA (5) ==================== */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Coluna 1 (lg:col-span-4) — Atendimentos de Hoje (Saúde) */}
-        <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-4">
-          <CardHeader
-            titulo="Atendimentos de Hoje"
-            subtitulo={`Agenda clínica (${formatarDataBr(hojeData)})`}
-            extra={
-              <Badge tom={atendimentosHoje.length > 0 ? 'info' : 'neutro'}>
-                {formatarNumero(atendimentosHoje.length)} hoje
-              </Badge>
-            }
-          />
+        {/* Coluna 1 (lg:col-span-4) — Acidentes por Dia da Semana */}
+        <PainelGrafico
+          titulo="Acidentes por Dia da Semana"
+          subtitulo="Concentração semanal de ocorrências"
+          carregando={carregando}
+          altura={240}
+          className="lg:col-span-4"
+        >
+          {diasSemana.length === 0 ? (
+            <SemDados />
+          ) : (
+            <div className="h-[240px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={diasSemana} margin={{ top: 14, right: 10, left: -16, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={cores.grade} vertical={false} />
+                  <XAxis dataKey="diaSemana" tick={eixo} axisLine={false} tickLine={false} interval={0} />
+                  <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
+                  <Tooltip content={ChartTooltip} cursor={{ fill: cores.cursor }} />
+                  <Bar
+                    dataKey="totalAcidentes"
+                    name="Acidentes"
+                    fill="#38BDF8"
+                    barSize={28}
+                    radius={[6, 6, 0, 0]}
+                  >
+                    <LabelList
+                      dataKey="totalAcidentes"
+                      position="top"
+                      style={{ fontSize: 11, fill: cores.eixo, fontVariantNumeric: 'tabular-nums' }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </PainelGrafico>
 
-          {carregandoConsultas ? (
+        {/* Coluna 2 (lg:col-span-3) — Acidentes por Turno */}
+        <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-3">
+          <CardHeader titulo="Acidentes por Turno" subtitulo="Distribuição operacional" />
+          {carregando ? (
             <div className="space-y-3">
-              <Skeleton className="h-16 w-full rounded-2xl" />
-              <Skeleton className="h-16 w-full rounded-2xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
             </div>
-          ) : erroConsultas ? (
-            <div className="rounded-2xl border border-risk/25 bg-risk-bg p-3.5 text-xs text-risk">
-              <p className="font-semibold">{erroConsultas}</p>
-              <button
-                type="button"
-                onClick={() => void carregarTelemetriaViva()}
-                className="mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Tentar novamente
-              </button>
-            </div>
-          ) : atendimentosHoje.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-8 text-center">
-              <Stethoscope className="h-8 w-8 text-muted opacity-45" />
-              <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
-              <Link
-                to="/saude"
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
-              >
-                Ir para Saúde Ocupacional
-              </Link>
+          ) : turnos.length === 0 ? (
+            <div className="h-[240px]">
+              <SemDados />
             </div>
           ) : (
-            <div className="flex flex-1 flex-col justify-between gap-3">
-              <ul className="max-h-[250px] space-y-2.5 overflow-y-auto pr-1">
-                {atendimentosHoje.map((consulta) => {
-                  const horario = (consulta.agendadaPara ?? '').slice(11, 16) || '—'
-                  return (
-                    <li
-                      key={consulta.id}
-                      className="rounded-2xl border border-line bg-subcard p-3 transition-colors hover:border-line-strong"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-card px-2 py-0.5 font-mono text-xs font-bold text-main tabular-nums">
-                              <Clock className="h-3 w-3 text-accent" />
-                              {horario}
-                            </span>
-                            <p className="truncate text-sm font-bold text-main">
-                              {consulta.nomeColaborador ?? 'Colaborador'}
-                            </p>
-                          </div>
-                          <p className="mt-1 truncate text-xs text-body">
-                            {TIPO_CONSULTA_LABEL[consulta.tipoConsulta] ?? consulta.tipoConsulta}
-                            {consulta.nomeMedico ? ` · ${consulta.nomeMedico}` : ''}
-                          </p>
-                        </div>
-
-                        <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
-                          {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
-                        </Badge>
-                      </div>
-
-                      <div className="mt-2.5 flex justify-end border-t border-line pt-2">
-                        <Link
-                          to={`/saude/prontuario/${consulta.colaboradorId}`}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline"
-                        >
-                          <FileHeart className="h-3.5 w-3.5" />
-                          Prontuário
-                        </Link>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-
-              <div className="border-t border-line pt-2.5 text-right">
-                <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
-                  Ver agenda completa →
-                </Link>
-              </div>
+            <div className="flex h-[240px] flex-col justify-center gap-3.5 overflow-y-auto pr-1">
+              {turnos.map((item) => {
+                const larguraBarra = Math.round((item.totalAcidentes / maxTurno) * 100)
+                const pct =
+                  totalAcidentesTurnos > 0 ? (item.totalAcidentes / totalAcidentesTurnos) * 100 : 0
+                return (
+                  <div key={item.turno} className="rounded-2xl border border-line bg-subcard p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center rounded-full bg-card px-2.5 py-0.5 font-bold text-main">
+                        Turno {item.turno}
+                      </span>
+                      <span className="font-mono font-bold text-main tabular-nums">
+                        {formatarNumero(item.totalAcidentes)}{' '}
+                        <span className="font-normal text-muted">({formatarPercentual(pct)})</span>
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-card">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${larguraBarra}%`, backgroundColor: cores.ancora }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           )}
         </Card>
 
-        {/* Coluna 2 (lg:col-span-5) — Tempo de Casa até o Acidente */}
+        {/* Coluna 3 (lg:col-span-5) — Tempo de Casa até o Acidente */}
         <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-5">
           <CardHeader titulo="Tempo de Casa até o Acidente" subtitulo="Distribuição por faixa de experiência" />
           {carregando ? (
-            <Skeleton className="h-52 w-full" />
+            <Skeleton className="h-[240px] w-full" />
           ) : tempoCasa.length === 0 ? (
-            <div className="h-44">
+            <div className="h-[240px]">
               <SemDados />
             </div>
           ) : (
-            <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-4 xl:grid-cols-[170px_1fr]">
-              <div className="mx-auto h-[180px] w-[170px] shrink-0">
-                <ResponsiveContainer width="100%" height={180}>
+            <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-4 xl:grid-cols-[165px_1fr]">
+              <div className="mx-auto h-[175px] w-[165px] shrink-0">
+                <ResponsiveContainer width="100%" height={175}>
                   <PieChart>
                     <Pie
                       data={tempoCasa}
                       dataKey="quantidadeAcidentes"
                       nameKey="faixaTempoCasa"
-                      innerRadius={46}
-                      outerRadius={76}
+                      innerRadius={44}
+                      outerRadius={74}
                       paddingAngle={2}
                       stroke="var(--bg-card)"
                       strokeWidth={2}
@@ -780,76 +921,23 @@ export default function Dashboard() {
                   <tbody>
                     {tempoCasa.map((item, i) => (
                       <tr key={item.faixaTempoCasa} className="border-b border-line last:border-b-0">
-                        <td className="px-2 py-2.5 text-xs font-bold text-main">
+                        <td className="px-2 py-2 text-xs font-bold text-main">
                           <span
                             className="mr-2 inline-block h-2 w-2 shrink-0 rounded-full"
                             style={{ background: cores.paleta[i % cores.paleta.length] }}
                           />
                           {item.faixaTempoCasa}
                         </td>
-                        <td className="px-2 py-2.5 text-right font-mono text-xs font-semibold text-body tabular-nums">
+                        <td className="px-2 py-2 text-right font-mono text-xs font-semibold text-body tabular-nums">
                           {formatarNumero(item.quantidadeAcidentes)}
                         </td>
-                        <td className="px-2 py-2.5 text-right font-mono text-xs text-body tabular-nums">
+                        <td className="px-2 py-2 text-right font-mono text-xs text-body tabular-nums">
                           {formatarPercentual(item.percentual)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
-            </div>
-          )}
-        </Card>
-
-        {/* Coluna 3 (lg:col-span-3) — Saúde & Afastamentos */}
-        <Card className="flex h-full min-w-0 flex-col justify-between p-[22px] lg:col-span-3">
-          <CardHeader
-            titulo="Saúde & Afastamentos"
-            subtitulo="Impacto previdenciário"
-            extra={<IconBox icon={HeartPulse} cor="sky" />}
-          />
-          {carregando ? (
-            <div className="space-y-3">
-              <Skeleton className="h-24 w-full rounded-2xl" />
-              <Skeleton className="h-24 w-full rounded-2xl" />
-            </div>
-          ) : !dados?.kpisGerais ? (
-            <div className="h-44">
-              <SemDados />
-            </div>
-          ) : (
-            <div className="flex flex-1 flex-col justify-between gap-3">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-subcard p-3.5">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                      Dias Perdidos no Período
-                    </p>
-                    <p className="mt-1 font-mono text-2xl font-bold tracking-tight text-main tabular-nums">
-                      {formatarNumero(dados.kpisGerais.totalDiasPerdidosAfastamento)}
-                    </p>
-                  </div>
-                  <IconBox icon={CalendarClock} cor="amber" />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-subcard p-3.5">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                      Encaminhamentos INSS &gt; 15d
-                    </p>
-                    <p className="mt-1 font-mono text-2xl font-bold tracking-tight text-main tabular-nums">
-                      {formatarNumero(dados.kpisGerais.encaminhamentosInss)}
-                    </p>
-                  </div>
-                  <IconBox icon={ShieldAlert} cor="red" />
-                </div>
-              </div>
-
-              <div className="border-t border-line pt-2.5 text-right">
-                <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
-                  Gerenciar afastamentos →
-                </Link>
               </div>
             </div>
           )}

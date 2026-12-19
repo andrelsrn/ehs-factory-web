@@ -375,6 +375,7 @@ export interface KpisGerais {
 }
 
 export interface AcidentePorSetor {
+  setorId?: string
   nomeSetor: string
   grauRisco: number
   totalAcidentes: number
@@ -395,14 +396,54 @@ export interface AcidentePorTempoCasa {
   percentual: number
 }
 
-export interface DashboardResponse {
+export interface ResumoOperacionalDashboard {
+  diasSemAcidenteComAfastamento: number | null
+  ultimoAcidenteComAfastamento: string | null
+  atendimentosHoje: number
+  razaoQuaseAcidentePorAcidente: number
+  pontosRiscoErgonomicoReduzidos: number
+}
+
+export interface ComparativoPeriodoAnterior {
+  acidentesPeriodoAnterior: number
+  variacaoAcidentes: number
+  diasPerdidosAnterior: number
+  variacaoDiasPerdidos: number
+}
+
+export interface TendenciaMensalItem {
+  mesReferencia: string
+  acidentes: number
+  quaseAcidentes: number
+  diasPerdidos: number
+}
+
+export interface AcidentePorDiaSemana {
+  numeroDia: number
+  diaSemana: string
+  totalAcidentes: number
+}
+
+export interface AcidentePorTurno {
+  turno: string
+  totalAcidentes: number
+}
+
+export interface DashboardCompletoResponse {
   dataInicioFiltro: string | null
   dataFimFiltro: string | null
   kpisGerais: KpisGerais
+  resumoOperacional: ResumoOperacionalDashboard
+  comparativoPeriodoAnterior: ComparativoPeriodoAnterior
   acidentesPorParteCorpo: AcidentePorParteCorpo[]
   acidentesPorTempoCasa: AcidentePorTempoCasa[]
   acidentesPorSetor: AcidentePorSetor[]
+  tendenciaMensal: TendenciaMensalItem[]
+  acidentesPorDiaSemana: AcidentePorDiaSemana[]
+  acidentesPorTurno: AcidentePorTurno[]
 }
+
+export type DashboardResponse = DashboardCompletoResponse
 
 export interface DashboardFiltros {
   dataInicio?: string

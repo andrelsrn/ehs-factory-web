@@ -56,4 +56,11 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 
 ## 6. Dashboard (`/dashboard`)
 - `GET /dashboard?dataInicio=YYYY-MM-DD&dataFim=YYYY-MM-DD`
-- Retorno: `{ dataInicioFiltro, dataFimFiltro, kpisGerais, acidentesPorParteCorpo, acidentesPorTempoCasa, acidentesPorSetor }`
+- Retorno (`DashboardCompletoResponse`):
+  - `dataInicioFiltro`, `dataFimFiltro`, `kpisGerais`
+  - `resumoOperacional`: `{ diasSemAcidenteComAfastamento, ultimoAcidenteComAfastamento, atendimentosHoje, razaoQuaseAcidentePorAcidente, pontosRiscoErgonomicoReduzidos }`
+  - `comparativoPeriodoAnterior`: `{ acidentesPeriodoAnterior, variacaoAcidentes, diasPerdidosAnterior, variacaoDiasPerdidos }`
+  - `acidentesPorParteCorpo`, `acidentesPorTempoCasa`, `acidentesPorSetor`
+  - `tendenciaMensal`: `Array<{ mesReferencia, acidentes, quaseAcidentes, diasPerdidos }>`
+  - `acidentesPorDiaSemana`: `Array<{ numeroDia, diaSemana, totalAcidentes }>`
+  - `acidentesPorTurno`: `Array<{ turno, totalAcidentes }>`
