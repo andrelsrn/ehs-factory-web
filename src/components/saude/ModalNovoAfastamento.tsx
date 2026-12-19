@@ -300,11 +300,10 @@ export function ModalNovoAfastamento({ aberto, onFechar, onSucesso }: ModalNovoA
 
                 {previaDias !== null && (
                   <div
-                    className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-medium tabular-nums sm:col-span-2 ${
-                      previaDias > 15
+                    className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-medium tabular-nums sm:col-span-2 ${previaDias > 15
                         ? 'border-risk/30 bg-risk-bg text-risk'
                         : 'border-line bg-subcard text-body'
-                    }`}
+                      }`}
                   >
                     {previaDias > 15 && <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />}
                     <span>

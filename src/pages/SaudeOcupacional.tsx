@@ -299,8 +299,7 @@ export default function SaudeOcupacional() {
     }
 
     setToast(
-      `Atendimento concluído (${
-        concluida.resultadoAso ? RESULTADO_ASO_LABEL[concluida.resultadoAso] : 'ASO emitido'
+      `Atendimento concluído (${concluida.resultadoAso ? RESULTADO_ASO_LABEL[concluida.resultadoAso] : 'ASO emitido'
       }).`
     )
   }
@@ -459,15 +458,13 @@ export default function SaudeOcupacional() {
                 role="tab"
                 aria-selected={ativa}
                 onClick={() => setAbaAtiva(aba.id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                  ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
-                }`}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
+                  }`}
               >
                 <span>{aba.rotulo}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
-                    ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
+                    }`}
                 >
                   {formatarNumero(aba.contador)}
                 </span>
@@ -584,9 +581,8 @@ export default function SaudeOcupacional() {
                     ].map((col) => (
                       <th
                         key={col}
-                        className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
-                          col === 'Ações' ? 'text-right' : ''
-                        }`}
+                        className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${col === 'Ações' ? 'text-right' : ''
+                          }`}
                       >
                         {col}
                       </th>
@@ -808,9 +804,8 @@ export default function SaudeOcupacional() {
                     {['Candidato', 'Matrícula', 'Cargo Pretendido', 'Setor / Turno', 'Status', 'Ação'].map((col) => (
                       <th
                         key={col}
-                        className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
-                          col === 'Ação' ? 'text-right' : ''
-                        }`}
+                        className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${col === 'Ação' ? 'text-right' : ''
+                          }`}
                       >
                         {col}
                       </th>
@@ -945,11 +940,10 @@ export default function SaudeOcupacional() {
                 role="switch"
                 aria-checked={visaoMedica}
                 onClick={() => setVisaoMedica((v) => !v)}
-                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
-                  visaoMedica
+                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${visaoMedica
                     ? 'border-accent/40 bg-accent/10 text-main'
                     : 'border-line bg-subcard text-body hover:border-line-strong hover:text-main'
-                }`}
+                  }`}
               >
                 {visaoMedica ? (
                   <Unlock className="h-3.5 w-3.5 text-accent" />
@@ -958,14 +952,12 @@ export default function SaudeOcupacional() {
                 )}
                 <span>Visão Médica (exibir CID-10)</span>
                 <span
-                  className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
-                    visaoMedica ? 'bg-accent' : 'bg-line-strong'
-                  }`}
+                  className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${visaoMedica ? 'bg-accent' : 'bg-line-strong'
+                    }`}
                 >
                   <span
-                    className={`h-3 w-3 rounded-full bg-white transition-transform ${
-                      visaoMedica ? 'translate-x-3' : 'translate-x-0'
-                    }`}
+                    className={`h-3 w-3 rounded-full bg-white transition-transform ${visaoMedica ? 'translate-x-3' : 'translate-x-0'
+                      }`}
                   />
                 </span>
               </button>

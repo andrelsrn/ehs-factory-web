@@ -285,9 +285,8 @@ export default function Colaboradores() {
                 ].map((coluna) => (
                   <th
                     key={coluna}
-                    className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
-                      coluna === 'Ação' ? 'text-right' : ''
-                    }`}
+                    className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${coluna === 'Ação' ? 'text-right' : ''
+                      }`}
                   >
                     {coluna}
                   </th>
