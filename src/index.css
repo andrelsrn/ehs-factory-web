@@ -72,6 +72,7 @@
 
 @theme inline {
   --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   --color-page: var(--bg-page);
   --color-card: var(--bg-card);

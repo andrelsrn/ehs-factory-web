@@ -149,7 +149,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen w-full items-start gap-5 overflow-x-clip px-6 py-5">
       <Sidebar />
-      <main className="min-w-0 flex-1">
+      <main className="w-full min-w-0 flex-1 overflow-x-hidden pb-2">
         <Outlet />
       </main>
     </div>
