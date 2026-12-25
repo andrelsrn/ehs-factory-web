@@ -1,4 +1,5 @@
 import type {
+  ConsultaOcupacional,
   EspecialidadeMedica,
   PrimitivoEstruturado,
   ResultadoAso,
@@ -173,6 +174,17 @@ export function proximaHoraDatetimeLocal(): string {
   const hora = String(d.getHours()).padStart(2, '0')
   const min = String(d.getMinutes()).padStart(2, '0')
   return `${ano}-${mes}-${dia}T${hora}:${min}`
+}
+
+/** Verifica se uma consulta ainda agendada (`SCHEDULED`) já ultrapassou a data/hora atual. */
+export function isConsultaVencida(
+  consulta: Pick<ConsultaOcupacional, 'status' | 'agendadaPara'>,
+  referencia: Date = new Date()
+): boolean {
+  if (consulta.status !== 'SCHEDULED' || !consulta.agendadaPara) return false
+  const timestamp = new Date(consulta.agendadaPara).getTime()
+  if (Number.isNaN(timestamp)) return false
+  return timestamp < referencia.getTime()
 }
 
 /** Calcula total de dias inclusivos entre duas datas YYYY-MM-DD. */

@@ -55,6 +55,7 @@ import {
   STATUS_CONSULTA_LABEL,
   STATUS_CONSULTA_TOM,
   TIPO_CONSULTA_LABEL,
+  isConsultaVencida,
 } from '../utils/saude'
 import { Badge } from '../components/ui/Badge'
 import type { TomSemantico } from '../components/ui/Badge'
@@ -175,15 +176,17 @@ function montarKpis(
   rebaPiora: boolean,
   comp?: ComparativoPeriodoAnterior
 ): CartaoKpi[] {
-  const n = formatarNumero
   const efetivoTotal = k.colaboradoresAtivos + k.colaboradoresAfastados
   const percentualAfastados = efetivoTotal > 0 ? (k.colaboradoresAfastados / efetivoTotal) * 100 : 0
+  const totalOcorrencias = k.totalAcidentesTipicosETrajeto + k.totalQuaseAcidentes
 
   return [
     {
       titulo: 'Colaboradores Ativos',
       valor: k.colaboradoresAtivos,
-      subtitulo: `${pluralizar(k.colaboradoresAfastados, 'afastado')} (${formatarPercentual(percentualAfastados)})`,
+      subtitulo: `${pluralizar(k.colaboradoresAfastados, 'afastado')} · ${formatarPercentual(
+        percentualAfastados
+      )} de ${pluralizar(efetivoTotal, 'colaborador', 'colaboradores')}`,
       icon: Users,
       cor: 'sky',
       destino: '/colaboradores',
@@ -191,11 +194,11 @@ function montarKpis(
     {
       titulo: 'Acidentes no Período',
       valor: k.totalAcidentesTipicosETrajeto,
-      subtitulo: `${n(k.acidentesComAfastamento)} c/ afastamento · ${pluralizar(
+      subtitulo: `${pluralizar(k.totalAcidentesTipicosETrajeto, 'acidente', 'acidentes')} · ${pluralizar(
         k.totalQuaseAcidentes,
         'quase-acidente',
         'quase-acidentes'
-      )}`,
+      )} (${pluralizar(totalOcorrencias, 'ocorrência', 'ocorrências')} no total)`,
       icon: AlertTriangle,
       cor: 'red',
       destino: '/acidentes',
@@ -702,6 +705,7 @@ export default function Dashboard() {
               <ul className="max-h-[230px] space-y-2.5 overflow-y-auto pr-1">
                 {atendimentosHojeLista.map((consulta) => {
                   const horario = (consulta.agendadaPara ?? '').slice(11, 16) || '—'
+                  const vencida = isConsultaVencida(consulta)
                   return (
                     <li
                       key={consulta.id}
@@ -724,9 +728,13 @@ export default function Dashboard() {
                           </p>
                         </div>
 
-                        <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
-                          {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
-                        </Badge>
+                        {vencida ? (
+                          <Badge tom="perigo">Vencida</Badge>
+                        ) : (
+                          <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
+                            {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
+                          </Badge>
+                        )}
                       </div>
 
                       <div className="mt-2.5 flex justify-end border-t border-line pt-2">

@@ -53,6 +53,7 @@ import {
   STATUS_CONSULTA_TOM,
   TIPOS_CONSULTA_OPCOES,
   TIPO_CONSULTA_LABEL,
+  isConsultaVencida,
 } from '../utils/saude'
 import { formatarDataHoraBr } from '../utils/acidentes'
 import {
@@ -63,6 +64,7 @@ import {
 import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
 type AbaSaude = 'CONSULTAS' | 'CANDIDATOS' | 'AFASTAMENTOS' | 'EQUIPE'
+type FiltroStatusConsulta = '' | StatusConsulta | 'OVERDUE'
 
 export default function SaudeOcupacional() {
   const navigate = useNavigate()
@@ -92,7 +94,7 @@ export default function SaudeOcupacional() {
   // Filtros locais por aba
   const [buscaConsultas, setBuscaConsultas] = useState('')
   const [tipoConsultaFiltro, setTipoConsultaFiltro] = useState<'' | TipoConsulta>('')
-  const [statusConsultaFiltro, setStatusConsultaFiltro] = useState<'' | StatusConsulta>('')
+  const [statusConsultaFiltro, setStatusConsultaFiltro] = useState<FiltroStatusConsulta>('')
 
   const [buscaCandidatos, setBuscaCandidatos] = useState('')
   const [statusCandidatoFiltro, setStatusCandidatoFiltro] = useState<'' | 'PRE_ADMISSION' | 'UNFIT_ADMISSION'>('')
@@ -218,6 +220,7 @@ export default function SaudeOcupacional() {
 
   const resumo = useMemo(() => {
     const agendadas = consultas.filter((c) => c.status === 'SCHEDULED').length
+    const vencidas = consultas.filter((c) => isConsultaVencida(c)).length
     const concluidas = consultas.filter((c) => c.status === 'COMPLETED').length
     const aptos = consultas.filter(
       (c) => c.resultadoAso === 'FIT' || c.resultadoAso === 'FIT_WITH_RESTRICTIONS'
@@ -226,7 +229,7 @@ export default function SaudeOcupacional() {
     const diasPerdidos = afastamentos.reduce((acc, a) => acc + (a.totalDias ?? 0), 0)
     const inss = afastamentos.filter((a) => a.encaminhamentoInss).length
     const equipeAtiva = equipe.filter((m) => m.ativo !== false).length
-    return { agendadas, concluidas, aptos, preAdmissao, diasPerdidos, inss, equipeAtiva }
+    return { agendadas, vencidas, concluidas, aptos, preAdmissao, diasPerdidos, inss, equipeAtiva }
   }, [consultas, candidatos, afastamentos, equipe])
 
   // Listas filtradas
@@ -234,7 +237,11 @@ export default function SaudeOcupacional() {
     const termo = buscaConsultas.trim().toLowerCase()
     return consultas.filter((c) => {
       if (tipoConsultaFiltro && c.tipoConsulta !== tipoConsultaFiltro) return false
-      if (statusConsultaFiltro && c.status !== statusConsultaFiltro) return false
+      if (statusConsultaFiltro === 'OVERDUE') {
+        if (!isConsultaVencida(c)) return false
+      } else if (statusConsultaFiltro && c.status !== statusConsultaFiltro) {
+        return false
+      }
       if (!termo) return true
       const nomeColab = obterNomeColaborador(c).toLowerCase()
       const { nome: nomeMed, espRotulo } = obterInfoMedico(c)
@@ -411,7 +418,9 @@ export default function SaudeOcupacional() {
                 </p>
               </div>
               <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-                {pluralizar(resumo.agendadas, 'agendada', 'agendadas')} · {pluralizar(resumo.aptos, 'apto', 'aptos')}
+                {pluralizar(resumo.agendadas, 'agendada', 'agendadas')}
+                {resumo.vencidas > 0 ? ` (${pluralizar(resumo.vencidas, 'vencida', 'vencidas')})` : ''} ·{' '}
+                {pluralizar(resumo.aptos, 'apto', 'aptos')}
               </p>
             </>
           )}
@@ -568,12 +577,13 @@ export default function SaudeOcupacional() {
               <div className="md:col-span-2">
                 <select
                   value={statusConsultaFiltro}
-                  onChange={(e) => setStatusConsultaFiltro(e.target.value as '' | StatusConsulta)}
+                  onChange={(e) => setStatusConsultaFiltro(e.target.value as FiltroStatusConsulta)}
                   aria-label="Filtrar por status da consulta"
                   className={inputCls}
                 >
                   <option value="">Todos os status</option>
                   <option value="SCHEDULED">Agendada</option>
+                  <option value="OVERDUE">Vencida</option>
                   <option value="COMPLETED">Concluída</option>
                   <option value="CANCELED">Cancelada</option>
                 </select>
@@ -690,6 +700,7 @@ export default function SaudeOcupacional() {
                       const nomeColab = obterNomeColaborador(c)
                       const colabRef = mapaColaboradores.get(c.colaboradorId)
                       const medico = obterInfoMedico(c)
+                      const vencida = isConsultaVencida(c)
                       return (
                         <tr
                           key={c.id}
@@ -714,9 +725,13 @@ export default function SaudeOcupacional() {
                             {formatarDataHoraBr(c.agendadaPara)}
                           </td>
                           <td className="px-4 py-3.5">
-                            <Badge tom={STATUS_CONSULTA_TOM[c.status] ?? 'neutro'}>
-                              {STATUS_CONSULTA_LABEL[c.status] ?? c.status}
-                            </Badge>
+                            {vencida ? (
+                              <Badge tom="perigo">Vencida</Badge>
+                            ) : (
+                              <Badge tom={STATUS_CONSULTA_TOM[c.status] ?? 'neutro'}>
+                                {STATUS_CONSULTA_LABEL[c.status] ?? c.status}
+                              </Badge>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             {c.resultadoAso ? (

@@ -28,11 +28,19 @@ export function diasAteData(dataIso: string | null | undefined): number | null {
   return Math.round((alvoUtc - hojeUtc) / 86_400_000)
 }
 
-export function avaliarValidadeCa(epi: Epi): { rotulo: string; tom: TomSemantico; vencidoOuProximo: boolean } {
+export const MOTIVO_BLOQUEIO_CA_VENCIDO = 'Entrega bloqueada: CA vencido (NR-06)'
+
+/** Verifica se a validade do CA é anterior à data local de hoje (ou sinalizada como vencida pela API). */
+export function isCaVencido(epi: Pick<Epi, 'validadeCa' | 'caVencido'>): boolean {
   const dias = diasAteData(epi.validadeCa)
-  if (epi.caVencido || (dias !== null && dias < 0)) {
+  return Boolean(epi.caVencido || (dias !== null && dias < 0))
+}
+
+export function avaliarValidadeCa(epi: Epi): { rotulo: string; tom: TomSemantico; vencidoOuProximo: boolean } {
+  if (isCaVencido(epi)) {
     return { rotulo: 'CA Vencido', tom: 'perigo', vencidoOuProximo: true }
   }
+  const dias = diasAteData(epi.validadeCa)
   if (dias !== null && dias <= 30) {
     return {
       rotulo: dias === 0 ? 'Vence hoje' : `Vence em ${formatarDias(dias)}`,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, AlertTriangle, FileSignature, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Ban, FileSignature, Loader2, RefreshCw, X } from 'lucide-react'
 import {
   getColaboradores,
   getErrorMessage,
@@ -10,8 +10,9 @@ import {
 } from '../../services/api'
 import type { Colaborador, EntregaEpi, Epi, MotivoEntregaEpi } from '../../services/api'
 import { IconBox } from '../ui/IconBox'
-import { MOTIVOS_ENTREGA_OPCOES } from '../../utils/epis'
+import { MOTIVOS_ENTREGA_OPCOES, MOTIVO_BLOQUEIO_CA_VENCIDO, isCaVencido } from '../../utils/epis'
 import { STATUS_COLABORADOR_LABEL, formatarDataBr } from '../../utils/colaboradores'
+import { formatarUnidades } from '../../utils/format'
 
 interface ModalEntregaEpiProps {
   aberto: boolean
@@ -49,7 +50,7 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
     setCarregandoColab(true)
     setErroColab(null)
     try {
-      const pagina = await getColaboradores({ page: 0, size: 200 })
+      const pagina = await getColaboradores({ page: 0, size: 1000 })
       setColaboradores(pagina.content ?? [])
     } catch (e) {
       setErroColab(getErrorMessage(e))
@@ -83,6 +84,7 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
   }, [aberto, enviando, onFechar])
 
   const epiSelecionado = useMemo(() => epis.find((e) => e.id === form.epiId) ?? null, [epis, form.epiId])
+  const caSelecionadoVencido = Boolean(epiSelecionado && isCaVencido(epiSelecionado))
 
   const atualizarCampo = <K extends keyof FormEntregaState>(campo: K, valor: FormEntregaState[K]) => {
     setForm((prev) => ({ ...prev, [campo]: valor }))
@@ -100,7 +102,11 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
     const qtd = Number(form.quantidade)
 
     if (!form.colaboradorId) erros.colaboradorId = 'Selecione o colaborador.'
-    if (!form.epiId) erros.epiId = 'Selecione o EPI.'
+    if (!form.epiId) {
+      erros.epiId = 'Selecione o EPI.'
+    } else if (caSelecionadoVencido) {
+      erros.epiId = MOTIVO_BLOQUEIO_CA_VENCIDO
+    }
 
     if (form.quantidade.trim() === '' || !Number.isInteger(qtd) || qtd < 1) {
       erros.quantidade = 'A quantidade deve ser um número inteiro maior ou igual a 1.'
@@ -263,26 +269,40 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
                     className={classeInput('epiId')}
                   >
                     <option value="">Selecione o EPI...</option>
-                    {epis.map((epi) => (
-                      <option key={epi.id} value={epi.id}>
-                        {epi.nome} — {epi.numeroCa} (Estoque: {epi.quantidadeEstoque}
-                        {epi.caVencido ? ' · CA Vencido' : ''})
-                      </option>
-                    ))}
+                    {epis.map((epi) => {
+                      const vencido = isCaVencido(epi)
+                      return (
+                        <option key={epi.id} value={epi.id}>
+                          {epi.nome} — {epi.numeroCa} (Estoque: {formatarUnidades(epi.quantidadeEstoque)}
+                          {vencido ? ` · ${MOTIVO_BLOQUEIO_CA_VENCIDO}` : ''})
+                        </option>
+                      )
+                    })}
                   </select>
                   {errosCampo.epiId && (
                     <span className="mt-1 block text-xs font-medium text-risk">{errosCampo.epiId}</span>
                   )}
                 </label>
 
-                {epiSelecionado && (epiSelecionado.caVencido || epiSelecionado.quantidadeEstoque <= 0) && (
+                {epiSelecionado && caSelecionadoVencido && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-2xl border border-risk/35 bg-risk-bg px-3.5 py-2.5 text-xs font-semibold text-risk sm:col-span-2"
+                  >
+                    <Ban className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div>
+                      <p>{MOTIVO_BLOQUEIO_CA_VENCIDO}</p>
+                      <p className="mt-0.5 font-normal">
+                        {`O CA ${epiSelecionado.numeroCa} venceu em ${formatarDataBr(epiSelecionado.validadeCa)}. Selecione um EPI com CA válido para prosseguir.`}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {epiSelecionado && !caSelecionadoVencido && epiSelecionado.quantidadeEstoque <= 0 && (
                   <div className="flex items-start gap-2.5 rounded-2xl border border-warn/30 bg-warn-bg px-3.5 py-2.5 text-xs font-medium text-warn sm:col-span-2">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      {epiSelecionado.caVencido
-                        ? `Atenção: o CA ${epiSelecionado.numeroCa} está vencido desde ${formatarDataBr(epiSelecionado.validadeCa)}.`
-                        : 'Atenção: este EPI está com estoque zerado no catálogo.'}
-                    </span>
+                    <span>Atenção: este EPI está com estoque zerado no catálogo.</span>
                   </div>
                 )}
 
@@ -349,14 +369,17 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
                 >
                   Cancelar
                 </button>
-                <button
-                  type="submit"
-                  disabled={enviando}
-                  className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {enviando ? 'Registrando...' : 'Confirmar Entrega'}
-                </button>
+                <span title={caSelecionadoVencido ? MOTIVO_BLOQUEIO_CA_VENCIDO : undefined}>
+                  <button
+                    type="submit"
+                    disabled={enviando || caSelecionadoVencido}
+                    title={caSelecionadoVencido ? MOTIVO_BLOQUEIO_CA_VENCIDO : undefined}
+                    className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {caSelecionadoVencido ? 'Entregar (Bloqueado)' : enviando ? 'Registrando...' : 'Entregar'}
+                  </button>
+                </span>
               </div>
             </form>
           </motion.div>

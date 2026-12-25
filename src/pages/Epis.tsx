@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
+  Ban,
   Boxes,
   CalendarClock,
   CheckCircle2,
@@ -21,7 +22,14 @@ import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { ModalNovoEpi } from '../components/epis/ModalNovoEpi'
 import { ModalEntregaEpi } from '../components/epis/ModalEntregaEpi'
-import { MOTIVO_ENTREGA_LABEL, avaliarPrazoTroca, avaliarValidadeCa } from '../utils/epis'
+import {
+  MOTIVO_BLOQUEIO_CA_VENCIDO,
+  MOTIVO_ENTREGA_LABEL,
+  avaliarPrazoTroca,
+  avaliarValidadeCa,
+  diasAteData,
+  isCaVencido,
+} from '../utils/epis'
 import { formatarDataBr } from '../utils/colaboradores'
 import { formatarDias, formatarNumero, formatarUnidades, pluralizar } from '../utils/format'
 
@@ -89,9 +97,23 @@ export default function Epis() {
     const totalUnidades = epis.reduce((acc, item) => acc + item.quantidadeEstoque, 0)
     const semEstoque = epis.filter((item) => item.quantidadeEstoque <= 0).length
     const casEmAlerta = epis.filter((item) => avaliarValidadeCa(item).vencidoOuProximo).length
-    const casVencidos = epis.filter((item) => avaliarValidadeCa(item).tom === 'perigo').length
+    const casVencidos = epis.filter((item) => isCaVencido(item)).length
     return { totalUnidades, semEstoque, casEmAlerta, casVencidos }
   }, [epis])
+
+  const entregasOrdenadas = useMemo(
+    () => [...entregasVencendo].sort((a, b) => a.dataPrevistaTroca.localeCompare(b.dataPrevistaTroca)),
+    [entregasVencendo]
+  )
+
+  const qtdEntregasCriticas = useMemo(
+    () =>
+      entregasOrdenadas.filter((e) => {
+        const d = diasAteData(e.dataPrevistaTroca)
+        return d !== null && d <= 0
+      }).length,
+    [entregasOrdenadas]
+  )
 
   const episFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
@@ -264,6 +286,175 @@ export default function Epis() {
         )}
       </div>
 
+      {/* Alertas de Troca Preventiva NR-06 em destaque no topo (/entregas-epi/vencendo) */}
+      <Card
+        className={`min-w-0 p-[22px] ${
+          !carregandoVencendo && qtdEntregasCriticas > 0
+            ? 'border-risk/40'
+            : !carregandoVencendo && entregasOrdenadas.length > 0
+              ? 'border-warn/40'
+              : ''
+        }`}
+      >
+        <CardHeader
+          titulo="Alertas de Troca Preventiva e Vencimentos (NR-06)"
+          subtitulo="Entregas atrasadas ou cuja vida útil vence nos próximos dias — priorizadas antes do catálogo"
+          extra={
+            <div className="flex flex-wrap items-center gap-2">
+              {carregandoVencendo ? (
+                <Skeleton className="h-5 w-24 rounded-full" />
+              ) : entregasOrdenadas.length > 0 ? (
+                <>
+                  {qtdEntregasCriticas > 0 && (
+                    <Badge tom="perigo">
+                      {pluralizar(qtdEntregasCriticas, 'atrasada / hoje', 'atrasadas / hoje')}
+                    </Badge>
+                  )}
+                  <Badge tom={qtdEntregasCriticas > 0 ? 'alerta' : 'info'}>
+                    {pluralizar(entregasOrdenadas.length, 'entrega no radar', 'entregas no radar')}
+                  </Badge>
+                </>
+              ) : (
+                <Badge tom="sucesso">Em dia</Badge>
+              )}
+
+              <div className="inline-flex rounded-full border border-line bg-subcard p-1 text-xs font-semibold">
+                {([15, 30] as const).map((janela) => (
+                  <button
+                    key={janela}
+                    type="button"
+                    onClick={() => setDiasAlerta(janela)}
+                    className={`rounded-full px-3 py-1 transition-colors tabular-nums ${
+                      diasAlerta === janela ? 'bg-card text-main shadow-sm' : 'text-muted hover:text-main'
+                    }`}
+                  >
+                    {formatarDias(janela)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
+        />
+
+        {erroVencendo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk">
+            <span>{erroVencendo}</span>
+            <button
+              type="button"
+              onClick={() => void carregarAlertasTroca(diasAlerta)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {carregandoVencendo && (
+          <div className="space-y-3">
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </div>
+        )}
+
+        {!carregandoVencendo && !erroVencendo && entregasOrdenadas.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-2 py-6 text-muted">
+            <AlertTriangle className="h-7 w-7 opacity-45" />
+            <p className="text-sm font-medium">
+              {`Nenhuma troca preventiva pendente nos próximos ${formatarDias(diasAlerta)}`}
+            </p>
+          </div>
+        )}
+
+        {!carregandoVencendo && !erroVencendo && entregasOrdenadas.length > 0 && (
+          <div className="min-w-0 overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line">
+                  {[
+                    'Colaborador',
+                    'Equipamento & CA',
+                    'Qtd.',
+                    'Motivo',
+                    'Troca Prevista',
+                    'Assinatura Digital',
+                    'Ação',
+                  ].map((col) => (
+                    <th
+                      key={col}
+                      className={`px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted ${
+                        col === 'Ação' ? 'text-right' : ''
+                      }`}
+                    >
+                      {col}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {entregasOrdenadas.map((entrega) => {
+                  const prazo = avaliarPrazoTroca(entrega.dataPrevistaTroca)
+                  const epiRef = epis.find((item) => item.id === entrega.epiId)
+                  const caEpiVencido = epiRef ? isCaVencido(epiRef) : false
+
+                  return (
+                    <tr key={entrega.id} className="border-b border-line last:border-b-0">
+                      <td className="px-3 py-3">
+                        <p className="text-sm font-semibold text-main">{entrega.nomeColaborador}</p>
+                        <p className="font-mono text-xs text-muted tabular-nums">{entrega.matriculaColaborador}</p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="text-sm font-medium text-main">{entrega.nomeEpi}</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-xs text-muted tabular-nums">{entrega.numeroCa}</span>
+                          {caEpiVencido && <Badge tom="perigo">CA Vencido</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-sm font-semibold text-body tabular-nums">
+                        {formatarNumero(entrega.quantidade)}
+                      </td>
+                      <td className="px-3 py-3 text-xs font-medium text-body">
+                        {MOTIVO_ENTREGA_LABEL[entrega.motivoEntrega] ?? entrega.motivoEntrega}
+                      </td>
+                      <td className="px-3 py-3 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-main">
+                            {formatarDataBr(entrega.dataPrevistaTroca)}
+                          </span>
+                          <Badge tom={prazo.tom}>{prazo.rotulo}</Badge>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          title={entrega.hashAssinaturaDigital}
+                          className="inline-flex rounded-lg bg-subcard px-2 py-1 font-mono text-[11px] text-muted tabular-nums"
+                        >
+                          {entrega.hashAssinaturaDigital.slice(0, 12)}…
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => abrirModalEntrega(caEpiVencido ? '' : entrega.epiId)}
+                          title={
+                            caEpiVencido
+                              ? 'CA atual vencido — selecione outro EPI com CA válido no modal'
+                              : 'Registrar entrega de substituição'
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                        >
+                          Substituir
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
       {/* Barra de Busca e Filtros do Catálogo */}
       <Card className="min-w-0 p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -420,6 +611,7 @@ export default function Epis() {
               {!carregandoEpis &&
                 episFiltrados.map((epi) => {
                   const statusCa = avaliarValidadeCa(epi)
+                  const caBloqueado = isCaVencido(epi)
                   const semEstoque = epi.quantidadeEstoque <= 0
                   const estoqueBaixo = epi.quantidadeEstoque > 0 && epi.quantidadeEstoque <= 10
 
@@ -455,14 +647,35 @@ export default function Epis() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => abrirModalEntrega(epi.id)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
-                        >
-                          <FileSignature className="h-3.5 w-3.5 text-success" />
-                          Entregar
-                        </button>
+                        {caBloqueado ? (
+                          <div
+                            className="inline-flex flex-col items-end gap-1"
+                            title={MOTIVO_BLOQUEIO_CA_VENCIDO}
+                          >
+                            <button
+                              type="button"
+                              disabled
+                              title={MOTIVO_BLOQUEIO_CA_VENCIDO}
+                              aria-label={`${MOTIVO_BLOQUEIO_CA_VENCIDO} — ${epi.nome}`}
+                              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-risk/30 bg-risk-bg px-3.5 py-1.5 text-xs font-semibold text-risk opacity-75"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                              Entregar
+                            </button>
+                            <span className="text-[11px] font-semibold text-risk">
+                              {MOTIVO_BLOQUEIO_CA_VENCIDO}
+                            </span>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => abrirModalEntrega(epi.id)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          >
+                            <FileSignature className="h-3.5 w-3.5 text-success" />
+                            Entregar
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
@@ -470,135 +683,6 @@ export default function Epis() {
             </tbody>
           </table>
         </div>
-      </Card>
-
-      {/* Alertas de Troca Preventiva NR-06 (/entregas-epi/vencendo) */}
-      <Card className="min-w-0 p-[22px]">
-        <CardHeader
-          titulo="Alertas de Troca Preventiva (NR-06)"
-          subtitulo="Entregas registradas cuja vida útil vence nos próximos dias"
-          extra={
-            <div className="inline-flex rounded-full border border-line bg-subcard p-1 text-xs font-semibold">
-              {([15, 30] as const).map((janela) => (
-                <button
-                  key={janela}
-                  type="button"
-                  onClick={() => setDiasAlerta(janela)}
-                  className={`rounded-full px-3 py-1 transition-colors tabular-nums ${
-                    diasAlerta === janela ? 'bg-card text-main shadow-sm' : 'text-muted hover:text-main'
-                  }`}
-                >
-                  {janela} dias
-                </button>
-              ))}
-            </div>
-          }
-        />
-
-        {erroVencendo && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk">
-            <span>{erroVencendo}</span>
-            <button
-              type="button"
-              onClick={() => void carregarAlertasTroca(diasAlerta)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Tentar novamente
-            </button>
-          </div>
-        )}
-
-        {carregandoVencendo && (
-          <div className="space-y-3">
-            <Skeleton className="h-12 w-full rounded-xl" />
-            <Skeleton className="h-12 w-full rounded-xl" />
-          </div>
-        )}
-
-        {!carregandoVencendo && !erroVencendo && entregasVencendo.length === 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 py-8 text-muted">
-            <AlertTriangle className="h-7 w-7 opacity-45" />
-            <p className="text-sm font-medium">{`Nenhuma troca preventiva pendente nos próximos ${diasAlerta} dias`}</p>
-          </div>
-        )}
-
-        {!carregandoVencendo && !erroVencendo && entregasVencendo.length > 0 && (
-          <div className="min-w-0 overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-line">
-                  {[
-                    'Colaborador',
-                    'Equipamento & CA',
-                    'Qtd.',
-                    'Motivo',
-                    'Troca Prevista',
-                    'Assinatura Digital',
-                    'Ação',
-                  ].map((col) => (
-                    <th
-                      key={col}
-                      className={`px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted ${
-                        col === 'Ação' ? 'text-right' : ''
-                      }`}
-                    >
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {entregasVencendo.map((entrega) => {
-                  const prazo = avaliarPrazoTroca(entrega.dataPrevistaTroca)
-                  return (
-                    <tr key={entrega.id} className="border-b border-line last:border-b-0">
-                      <td className="px-3 py-3">
-                        <p className="text-sm font-semibold text-main">{entrega.nomeColaborador}</p>
-                        <p className="font-mono text-xs text-muted tabular-nums">{entrega.matriculaColaborador}</p>
-                      </td>
-                      <td className="px-3 py-3">
-                        <p className="text-sm font-medium text-main">{entrega.nomeEpi}</p>
-                        <p className="font-mono text-xs text-muted tabular-nums">{entrega.numeroCa}</p>
-                      </td>
-                      <td className="px-3 py-3 text-sm font-semibold text-body tabular-nums">
-                        {formatarNumero(entrega.quantidade)}
-                      </td>
-                      <td className="px-3 py-3 text-xs font-medium text-body">
-                        {MOTIVO_ENTREGA_LABEL[entrega.motivoEntrega] ?? entrega.motivoEntrega}
-                      </td>
-                      <td className="px-3 py-3 tabular-nums">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-main">
-                            {formatarDataBr(entrega.dataPrevistaTroca)}
-                          </span>
-                          <Badge tom={prazo.tom}>{prazo.rotulo}</Badge>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          title={entrega.hashAssinaturaDigital}
-                          className="inline-flex rounded-lg bg-subcard px-2 py-1 font-mono text-[11px] text-muted tabular-nums"
-                        >
-                          {entrega.hashAssinaturaDigital.slice(0, 12)}…
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => abrirModalEntrega(entrega.epiId)}
-                          className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
-                        >
-                          Substituir
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
       </Card>
 
       {/* Modais */}
