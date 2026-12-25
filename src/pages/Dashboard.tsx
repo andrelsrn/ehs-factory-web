@@ -393,14 +393,14 @@ export default function Dashboard() {
           </label>
           <button
             type="submit"
-            className="rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="btn-action rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95"
           >
             Filtrar
           </button>
           <button
             type="button"
             onClick={limpar}
-            className="rounded-full border border-line bg-subcard px-4 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
+            className="btn-action rounded-full border border-line bg-subcard px-4 py-2.5 text-[13px] font-semibold text-main hover:border-line-strong"
           >
             Limpar
           </button>
@@ -416,9 +416,9 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => void carregarDashboard(dataInicio, dataFim)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+            className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
             Tentar novamente
           </button>
         </div>
@@ -686,9 +686,9 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => void carregarAgenda()}
-                className="mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
+                className="btn-action group mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
               >
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw className="h-3 w-3 transition-transform duration-200 group-hover:rotate-45" />
                 Tentar novamente
               </button>
             </div>
@@ -698,7 +698,7 @@ export default function Dashboard() {
               <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
               <Link
                 to="/saude"
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                className="btn-action inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
               >
                 Ir para Saúde Ocupacional
               </Link>
@@ -743,9 +743,9 @@ export default function Dashboard() {
                       <div className="mt-2.5 flex justify-end border-t border-line pt-2">
                         <Link
                           to={`/saude/prontuario/${consulta.colaboradorId}`}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline"
+                          className="btn-table-action group inline-flex items-center gap-1 rounded-full border border-line bg-card px-3 py-1 text-xs font-bold text-accent"
                         >
-                          <FileHeart className="h-3.5 w-3.5" />
+                          <FileHeart className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
                           Prontuário
                         </Link>
                       </div>
@@ -776,7 +776,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setExibirSetoresZerados((v) => !v)}
-                className="shrink-0 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                className="btn-action shrink-0 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main hover:border-line-strong"
               >
                 {exibirSetoresZerados ? 'Ocultar zerados' : `Exibir todos (${todosSetores.length})`}
               </button>

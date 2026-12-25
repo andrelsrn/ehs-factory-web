@@ -187,9 +187,9 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                       onFechar()
                       navigate(`/saude/prontuario/${colaborador.id}`)
                     }}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main transition-colors hover:border-line-strong"
+                    className="btn-action group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main hover:border-line-strong"
                   >
-                    <FileHeart className="h-4 w-4 text-accent" />
+                    <FileHeart className="h-4 w-4 text-accent transition-transform duration-150 group-hover:scale-110" />
                     Abrir Prontuário Digital de Saúde
                   </button>
                 </div>
@@ -202,16 +202,16 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                 <button
                   type="button"
                   onClick={() => onEditar(colaborador)}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+                  className="btn-action group inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95"
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="h-4 w-4 transition-transform duration-150 group-hover:-rotate-12" />
                   Editar
                 </button>
               )}
               <button
                 type="button"
                 onClick={onFechar}
-                className="flex-1 rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
+                className="btn-action flex-1 rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main hover:border-line-strong"
               >
                 Fechar
               </button>

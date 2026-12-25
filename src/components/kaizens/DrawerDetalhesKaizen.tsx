@@ -256,15 +256,15 @@ export function DrawerDetalhesKaizen({ kaizen, onFechar, onAvaliar }: DrawerDeta
               <button
                 type="button"
                 onClick={() => onAvaliar(kaizen)}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+                className="btn-action group inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95"
               >
-                <CheckSquare className="h-4 w-4" />
+                <CheckSquare className="h-4 w-4 transition-transform duration-150 group-hover:scale-110" />
                 Avaliar / Atualizar
               </button>
               <button
                 type="button"
                 onClick={onFechar}
-                className="flex-1 rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong"
+                className="btn-action flex-1 rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main hover:border-line-strong"
               >
                 Fechar
               </button>

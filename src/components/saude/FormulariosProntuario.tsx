@@ -262,7 +262,7 @@ export function FormMedicinaAso({
         <button
           type="submit"
           disabled={enviando}
-          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="btn-action inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
         >
           {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
           {enviando ? 'Salvando...' : 'Registrar Exame Clínico'}
@@ -531,7 +531,7 @@ export function FormFonoaudiologia({
         <button
           type="submit"
           disabled={enviando}
-          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="btn-action inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
         >
           {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
           {enviando ? 'Salvando...' : 'Registrar Audiometria'}
@@ -725,7 +725,7 @@ export function FormPsicologia({
         <button
           type="submit"
           disabled={enviando}
-          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="btn-action inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
         >
           {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
           {enviando ? 'Salvando...' : 'Registrar Avaliação Psicológica'}

@@ -220,7 +220,7 @@ export default function Colaboradores() {
         <button
           type="button"
           onClick={() => setModalAberto(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
+          className="btn-action inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           Novo Colaborador
@@ -400,7 +400,7 @@ export default function Colaboradores() {
               type="button"
               onClick={limparFiltros}
               disabled={!temFiltroAtivo}
-              className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-action w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main hover:border-line-strong disabled:opacity-50"
             >
               Limpar filtros
             </button>
@@ -426,7 +426,7 @@ export default function Colaboradores() {
               <button
                 type="button"
                 onClick={limparFiltros}
-                className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+                className="btn-action inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main hover:border-anchor"
               >
                 <X className="h-3 w-3" />
                 Limpar filtro
@@ -446,9 +446,9 @@ export default function Colaboradores() {
           <button
             type="button"
             onClick={() => void carregarBaseCompleta()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
+            className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
             Tentar novamente
           </button>
         </div>
@@ -521,7 +521,7 @@ export default function Colaboradores() {
                         <button
                           type="button"
                           onClick={limparFiltros}
-                          className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                          className="btn-action mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
                         >
                           Limpar filtros
                         </button>
@@ -574,9 +574,9 @@ export default function Colaboradores() {
                           }}
                           title="Editar colaborador"
                           aria-label={`Editar ${colab.nomeCompleto}`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-rotate-12" />
                           Editar
                         </button>
                         <button
@@ -585,9 +585,9 @@ export default function Colaboradores() {
                             e.stopPropagation()
                             setDetalheId(colab.id)
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
                           Ver detalhes
                         </button>
                       </div>
@@ -614,9 +614,9 @@ export default function Colaboradores() {
               type="button"
               disabled={carregando || paginaSegura <= 0}
               onClick={() => setPagina(Math.max(0, paginaSegura - 1))}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-action group inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main hover:border-line-strong disabled:opacity-50"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5 group-disabled:translate-x-0" />
               Anterior
             </button>
             {carregando ? (
@@ -631,10 +631,10 @@ export default function Colaboradores() {
               type="button"
               disabled={carregando || paginaSegura + 1 >= totalPaginas}
               onClick={() => setPagina(paginaSegura + 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-action group inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main hover:border-line-strong disabled:opacity-50"
             >
               Próxima
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-disabled:translate-x-0" />
             </button>
           </div>
           </div>

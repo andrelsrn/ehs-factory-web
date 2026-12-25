@@ -255,7 +255,7 @@ export function DrawerDetalhesAcidente({ acidente, onFechar, onAtualizado }: Dra
                   <button
                     type="button"
                     onClick={() => setModoAnalise((v) => !v)}
-                    className="rounded-full border border-line bg-subcard px-3.5 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                    className="btn-table-action rounded-full border border-line bg-subcard px-3.5 py-1 text-xs font-semibold text-main"
                   >
                     {modoAnalise
                       ? 'Cancelar edição'
@@ -406,7 +406,7 @@ export function DrawerDetalhesAcidente({ acidente, onFechar, onAtualizado }: Dra
                       <button
                         type="submit"
                         disabled={salvando}
-                        className="inline-flex items-center gap-2 rounded-full bg-anchor px-4 py-2 text-xs font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:opacity-60"
+                        className="btn-action inline-flex items-center gap-2 rounded-full bg-anchor px-4 py-2 text-xs font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
                       >
                         {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {salvando ? 'Salvando...' : 'Salvar Investigação'}
@@ -423,7 +423,7 @@ export function DrawerDetalhesAcidente({ acidente, onFechar, onAtualizado }: Dra
                 type="button"
                 onClick={onFechar}
                 disabled={salvando}
-                className="w-full rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong disabled:opacity-50"
+                className="btn-action w-full rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main hover:border-line-strong disabled:opacity-50"
               >
                 Fechar
               </button>

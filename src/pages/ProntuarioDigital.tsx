@@ -343,9 +343,9 @@ export default function ProntuarioDigital() {
         <button
           type="button"
           onClick={() => navigate('/saude')}
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-xs font-bold text-main shadow-card transition-colors hover:border-line-strong"
+          className="btn-action group inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-xs font-bold text-main shadow-card hover:border-line-strong"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
           Voltar para Saúde
         </button>
 
@@ -355,7 +355,7 @@ export default function ProntuarioDigital() {
           role="switch"
           aria-checked={exibirSigilo}
           onClick={() => setExibirSigilo((v) => !v)}
-          className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+          className={`btn-action inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold ${
             exibirSigilo
               ? 'border-accent/40 bg-accent/10 text-main'
               : 'border-line bg-card text-body shadow-card hover:border-line-strong hover:text-main'
@@ -391,9 +391,9 @@ export default function ProntuarioDigital() {
           <button
             type="button"
             onClick={() => void carregarProntuario(exibirSigilo)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+            className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
             Tentar novamente
           </button>
         </div>
@@ -459,9 +459,9 @@ export default function ProntuarioDigital() {
                   <button
                     type="button"
                     onClick={iniciarEdicaoBasico}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                    className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-rotate-12" />
                     Editar
                   </button>
                 ) : undefined
@@ -561,14 +561,14 @@ export default function ProntuarioDigital() {
                     type="button"
                     disabled={salvandoBasico}
                     onClick={() => setEditandoBasico(false)}
-                    className="rounded-full border border-line bg-subcard px-4 py-2 text-xs font-semibold text-main hover:border-line-strong"
+                    className="btn-action rounded-full border border-line bg-subcard px-4 py-2 text-xs font-semibold text-main hover:border-line-strong disabled:opacity-50"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={salvandoBasico}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-anchor px-5 py-2 text-xs font-bold text-anchor-text hover:opacity-90 disabled:opacity-60"
+                    className="btn-action inline-flex items-center gap-1.5 rounded-full bg-anchor px-5 py-2 text-xs font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
                   >
                     {salvandoBasico && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {salvandoBasico ? 'Salvando...' : 'Salvar Dados Básicos'}

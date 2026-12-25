@@ -268,15 +268,15 @@ export default function Epis() {
           <button
             type="button"
             onClick={() => abrirModalEntrega('')}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-card px-4 py-2.5 text-[13px] font-bold text-main shadow-card transition-colors hover:border-line-strong sm:flex-initial sm:px-5"
+            className="btn-action group inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-card px-4 py-2.5 text-[13px] font-bold text-main shadow-card hover:border-line-strong sm:flex-initial sm:px-5"
           >
-            <FileSignature className="h-4 w-4 shrink-0 text-success" />
+            <FileSignature className="h-4 w-4 shrink-0 text-success transition-transform duration-150 group-hover:scale-110" />
             Registrar Entrega
           </button>
           <button
             type="button"
             onClick={() => setModalNovoAberto(true)}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-4 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:flex-initial sm:px-5"
+            className="btn-action inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-4 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 sm:flex-initial sm:px-5"
           >
             <Plus className="h-4 w-4 shrink-0" />
             Cadastrar EPI
@@ -450,7 +450,7 @@ export default function Epis() {
                   <button
                     type="button"
                     onClick={limparFiltroAlertas}
-                    className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+                    className="btn-action inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main hover:border-anchor"
                   >
                     <X className="h-3 w-3" />
                     Limpar filtro
@@ -498,9 +498,9 @@ export default function Epis() {
             <button
               type="button"
               onClick={() => void carregarAlertasTroca(diasAlerta)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
+              className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
               Tentar novamente
             </button>
           </div>
@@ -525,7 +525,7 @@ export default function Epis() {
               <button
                 type="button"
                 onClick={limparFiltroAlertas}
-                className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                className="btn-action mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
               >
                 Exibir todos os alertas
               </button>
@@ -608,7 +608,7 @@ export default function Epis() {
                               ? 'CA atual vencido — selecione outro EPI com CA válido no modal'
                               : 'Registrar entrega de substituição'
                           }
-                          className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                          className="btn-table-action inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3 py-1 text-xs font-semibold text-main"
                         >
                           Substituir
                         </button>
@@ -676,7 +676,7 @@ export default function Epis() {
               type="button"
               onClick={limparFiltros}
               disabled={!temFiltroAtivo}
-              className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-action w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main hover:border-line-strong disabled:opacity-50"
             >
               Limpar filtros
             </button>
@@ -697,7 +697,7 @@ export default function Epis() {
             <button
               type="button"
               onClick={limparFiltros}
-              className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+              className="btn-action inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main hover:border-anchor"
             >
               <X className="h-3 w-3" />
               Limpar filtro
@@ -716,9 +716,9 @@ export default function Epis() {
           <button
             type="button"
             onClick={() => void carregarCatalogo()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
+            className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
             Tentar novamente
           </button>
         </div>
@@ -784,7 +784,7 @@ export default function Epis() {
                         <button
                           type="button"
                           onClick={limparFiltros}
-                          className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                          className="btn-action mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
                         >
                           Limpar filtros
                         </button>
@@ -843,7 +843,7 @@ export default function Epis() {
                               disabled
                               title={MOTIVO_BLOQUEIO_CA_VENCIDO}
                               aria-label={`${MOTIVO_BLOQUEIO_CA_VENCIDO} — ${epi.nome}`}
-                              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-risk/30 bg-risk-bg px-3.5 py-1.5 text-xs font-semibold text-risk opacity-75"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-risk/30 bg-risk-bg px-3.5 py-1.5 text-xs font-semibold text-risk opacity-75 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:scale-100 disabled:hover:shadow-none disabled:active:scale-100"
                             >
                               <Ban className="h-3.5 w-3.5" />
                               Entregar
@@ -856,9 +856,9 @@ export default function Epis() {
                           <button
                             type="button"
                             onClick={() => abrirModalEntrega(epi.id)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main transition-colors hover:border-line-strong"
+                            className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3.5 py-1.5 text-xs font-semibold text-main"
                           >
-                            <FileSignature className="h-3.5 w-3.5 text-success" />
+                            <FileSignature className="h-3.5 w-3.5 text-success transition-transform duration-150 group-hover:translate-x-0.5" />
                             Entregar
                           </button>
                         )}

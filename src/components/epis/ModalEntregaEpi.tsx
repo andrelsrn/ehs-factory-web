@@ -365,7 +365,7 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
                   type="button"
                   onClick={onFechar}
                   disabled={enviando}
-                  className="rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main transition-colors hover:border-line-strong disabled:opacity-50"
+                  className="btn-action rounded-full border border-line bg-subcard px-5 py-2.5 text-[13px] font-semibold text-main hover:border-line-strong disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -374,7 +374,7 @@ export function ModalEntregaEpi({ aberto, epis, epiInicialId = '', onFechar, onS
                     type="submit"
                     disabled={enviando || caSelecionadoVencido}
                     title={caSelecionadoVencido ? MOTIVO_BLOQUEIO_CA_VENCIDO : undefined}
-                    className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="btn-action inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 disabled:opacity-60"
                   >
                     {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
                     {caSelecionadoVencido ? 'Entregar (Bloqueado)' : enviando ? 'Registrando...' : 'Entregar'}
