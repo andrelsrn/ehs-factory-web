@@ -20,6 +20,7 @@ import { Badge } from '../components/ui/Badge'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
+import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoEpi } from '../components/epis/ModalNovoEpi'
 import { ModalEntregaEpi } from '../components/epis/ModalEntregaEpi'
 import {
@@ -164,7 +165,7 @@ export default function Epis() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="status"
-            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+            className="fixed top-4 right-4 left-4 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover sm:top-5 sm:right-6 sm:left-auto sm:max-w-md"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
             <span>{toast}</span>
@@ -183,25 +184,25 @@ export default function Epis() {
       {/* Header & Ações */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-tight text-main">Controle de EPIs (NR-06)</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">Controle de EPIs (NR-06)</h1>
           <p className="mt-0.5 text-sm text-body">Catálogo, validade de CA, estoque e entregas com assinatura</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:gap-3">
           <button
             type="button"
             onClick={() => abrirModalEntrega('')}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 text-[13px] font-bold text-main shadow-card transition-colors hover:border-line-strong"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-line bg-card px-4 py-2.5 text-[13px] font-bold text-main shadow-card transition-colors hover:border-line-strong sm:flex-initial sm:px-5"
           >
-            <FileSignature className="h-4 w-4 text-success" />
+            <FileSignature className="h-4 w-4 shrink-0 text-success" />
             Registrar Entrega
           </button>
           <button
             type="button"
             onClick={() => setModalNovoAberto(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-anchor px-4 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:flex-initial sm:px-5"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             Cadastrar EPI
           </button>
         </div>
@@ -367,8 +368,8 @@ export default function Epis() {
         )}
 
         {!carregandoVencendo && !erroVencendo && entregasOrdenadas.length > 0 && (
-          <div className="min-w-0 overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+          <TabelaResponsiva>
+            <table className="w-full min-w-[740px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line">
                   {[
@@ -432,7 +433,7 @@ export default function Epis() {
                           {entrega.hashAssinaturaDigital.slice(0, 12)}…
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-right">
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => abrirModalEntrega(caEpiVencido ? '' : entrega.epiId)}
@@ -451,7 +452,7 @@ export default function Epis() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TabelaResponsiva>
         )}
       </Card>
 
@@ -540,8 +541,8 @@ export default function Epis() {
 
       {/* Tabela: Catálogo de EPIs */}
       <Card className="min-w-0 overflow-hidden p-0">
-        <div className="min-w-0 overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+        <TabelaResponsiva>
+          <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-subcard/60">
                 {[
@@ -646,7 +647,7 @@ export default function Epis() {
                           {estoqueBaixo && <Badge tom="alerta">Estoque baixo</Badge>}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         {caBloqueado ? (
                           <div
                             className="inline-flex flex-col items-end gap-1"
@@ -682,7 +683,7 @@ export default function Epis() {
                 })}
             </tbody>
           </table>
-        </div>
+        </TabelaResponsiva>
       </Card>
 
       {/* Modais */}

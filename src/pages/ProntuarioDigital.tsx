@@ -322,7 +322,7 @@ export default function ProntuarioDigital() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="status"
-            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+            className="fixed top-4 right-4 left-4 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover sm:top-5 sm:right-6 sm:left-auto sm:max-w-md"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
             <span>{toast}</span>
@@ -579,11 +579,11 @@ export default function ProntuarioDigital() {
           </Card>
 
           {/* Abas por Especialidade & Linha do Tempo */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
               aria-label="Especialidades do Prontuário"
-              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-line bg-card p-1.5 shadow-card"
+              className="flex w-full items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-card p-1.5 shadow-card sm:inline-flex sm:w-auto sm:flex-wrap sm:rounded-full"
             >
               {abas.map((item) => {
                 const ativa = aba === item.id
@@ -594,7 +594,7 @@ export default function ProntuarioDigital() {
                     role="tab"
                     aria-selected={ativa}
                     onClick={() => setAba(item.id)}
-                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors ${
                       ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
                     }`}
                   >

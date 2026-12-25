@@ -17,6 +17,7 @@ import type { Colaborador, Setor, StatusColaborador } from '../services/api'
 import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { Skeleton } from '../components/ui/Skeleton'
+import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoColaborador } from '../components/colaboradores/ModalNovoColaborador'
 import { ModalEditarColaborador } from '../components/colaboradores/ModalEditarColaborador'
 import { DrawerDetalhesColaborador } from '../components/colaboradores/DrawerDetalhesColaborador'
@@ -152,7 +153,7 @@ export default function Colaboradores() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="status"
-            className="fixed top-5 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+            className="fixed top-4 right-4 left-4 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover sm:top-5 sm:right-6 sm:left-auto sm:max-w-md"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
             <span>{toast}</span>
@@ -171,13 +172,13 @@ export default function Colaboradores() {
       {/* Header & Ação Principal */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-tight text-main">Colaboradores</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">Colaboradores</h1>
           <p className="mt-0.5 text-sm text-body">Gestão de efetivo, turnos, setores e tempo de casa</p>
         </div>
         <button
           type="button"
           onClick={() => setModalAberto(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           Novo Colaborador
@@ -302,8 +303,8 @@ export default function Colaboradores() {
 
       {/* Tabela de Colaboradores */}
       <Card className="min-w-0 overflow-hidden p-0">
-        <div className="min-w-0 overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+        <TabelaResponsiva>
+          <table className="w-full min-w-[780px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-subcard/60">
                 {[
@@ -409,7 +410,7 @@ export default function Colaboradores() {
                         {STATUS_COLABORADOR_LABEL[colab.status]}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-2">
                         <button
                           type="button"
@@ -441,10 +442,10 @@ export default function Colaboradores() {
                 ))}
             </tbody>
           </table>
-        </div>
+        </TabelaResponsiva>
 
         {/* Rodapé de paginação */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-line px-4 py-3.5 text-xs text-muted sm:flex-row sm:px-5">
           {carregando ? (
             <Skeleton className="h-4 w-40" />
           ) : (

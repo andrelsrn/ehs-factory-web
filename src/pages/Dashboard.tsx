@@ -62,6 +62,7 @@ import type { TomSemantico } from '../components/ui/Badge'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
+import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ChartTooltip } from '../components/ui/ChartTooltip'
 import { CORES_GRAFICO, useTheme } from '../theme/theme'
 
@@ -350,21 +351,21 @@ export default function Dashboard() {
   const tempoCasa = dados?.acidentesPorTempoCasa ?? []
 
   const inputCls =
-    'mt-1 block rounded-xl border border-line bg-card px-3 py-2 text-sm font-mono tabular-nums text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
+    'mt-1 block w-full rounded-xl border border-line bg-card px-3 py-2 text-sm font-mono tabular-nums text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       {/* ==================== HEADER ==================== */}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-tight text-main">{`${saudacao().trim()}, André`}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">{`${saudacao().trim()}, André`}</h1>
           <p className="mt-0.5 text-sm text-body">
             Telemetria 360° de segurança, saúde ocupacional, conformidade NR-06 e melhoria contínua.
           </p>
         </div>
 
         <form
-          className="flex min-w-0 flex-wrap items-end gap-2.5"
+          className="grid w-full min-w-0 grid-cols-2 items-end gap-2.5 sm:flex sm:w-auto sm:flex-wrap"
           onSubmit={(e) => {
             e.preventDefault()
             void carregarDashboard(dataInicio, dataFim)
@@ -976,8 +977,8 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               </div>
 
-              <div className="min-w-0 overflow-x-auto">
-                <table className="w-full border-collapse text-left">
+              <TabelaResponsiva>
+                <table className="w-full min-w-[240px] border-collapse text-left">
                   <thead>
                     <tr>
                       {['Faixa', 'Qtd.', '%'].map((h) => (
@@ -1012,7 +1013,7 @@ export default function Dashboard() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TabelaResponsiva>
             </div>
           )}
         </Card>

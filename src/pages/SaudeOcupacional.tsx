@@ -38,6 +38,7 @@ import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
+import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalAgendarConsulta } from '../components/saude/ModalAgendarConsulta'
 import { ModalConcluirConsulta } from '../components/saude/ModalConcluirConsulta'
 import { ModalNovoAfastamento } from '../components/saude/ModalNovoAfastamento'
@@ -331,7 +332,7 @@ export default function SaudeOcupacional() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="status"
-            className="fixed top-5 right-6 z-50 flex max-w-lg items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover"
+            className="fixed top-4 right-4 left-4 z-50 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-semibold text-main shadow-hover sm:top-5 sm:right-6 sm:left-auto sm:max-w-lg"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
             <span>{toast}</span>
@@ -350,7 +351,7 @@ export default function SaudeOcupacional() {
       {/* Header & Ação contextual da aba ativa */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-tight text-main">Saúde Ocupacional</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">Saúde Ocupacional</h1>
           <p className="mt-0.5 text-sm text-body">
             Gestão do PCMSO (NR-07), candidatos sem matrícula, prontuário multidisciplinar e controle LGPD
           </p>
@@ -360,7 +361,7 @@ export default function SaudeOcupacional() {
           <button
             type="button"
             onClick={() => setModalAgendarAberto(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Agendar Consulta
@@ -370,7 +371,7 @@ export default function SaudeOcupacional() {
           <button
             type="button"
             onClick={() => setModalCandidatoAberto(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Novo Candidato (ASO)
@@ -380,7 +381,7 @@ export default function SaudeOcupacional() {
           <button
             type="button"
             onClick={() => setModalAfastamentoAberto(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Registrar Afastamento
@@ -390,7 +391,7 @@ export default function SaudeOcupacional() {
           <button
             type="button"
             onClick={() => setModalProfissionalAberto(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text transition-opacity hover:opacity-90 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Cadastrar Profissional
@@ -496,11 +497,11 @@ export default function SaudeOcupacional() {
       </div>
 
       {/* Navegação por Abas */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Seções de Saúde Ocupacional"
-          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-line bg-card p-1.5 shadow-card"
+          className="flex w-full items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-card p-1.5 shadow-card sm:inline-flex sm:w-auto sm:flex-wrap sm:rounded-full"
         >
           {abas.map((aba) => {
             const ativa = abaAtiva === aba.id
@@ -511,8 +512,9 @@ export default function SaudeOcupacional() {
                 role="tab"
                 aria-selected={ativa}
                 onClick={() => setAbaAtiva(aba.id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
-                  }`}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors ${
+                  ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
+                }`}
               >
                 <span>{aba.rotulo}</span>
                 {aba.carregando ? (
@@ -624,8 +626,8 @@ export default function SaudeOcupacional() {
           )}
 
           <Card className="min-w-0 overflow-hidden p-0">
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <TabelaResponsiva>
+              <table className="w-full min-w-[860px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
                     {[
@@ -752,7 +754,7 @@ export default function SaudeOcupacional() {
                               <span className="text-sm text-muted">—</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 text-right">
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-2">
                               <button
                                 type="button"
@@ -779,7 +781,7 @@ export default function SaudeOcupacional() {
                     })}
                 </tbody>
               </table>
-            </div>
+            </TabelaResponsiva>
           </Card>
         </div>
       )}
@@ -860,8 +862,8 @@ export default function SaudeOcupacional() {
           )}
 
           <Card className="min-w-0 overflow-hidden p-0">
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <TabelaResponsiva>
+              <table className="w-full min-w-[740px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
                     {['Candidato', 'Matrícula', 'Cargo Pretendido', 'Setor / Turno', 'Status', 'Ação'].map((col) => (
@@ -951,7 +953,7 @@ export default function SaudeOcupacional() {
                             {STATUS_COLABORADOR_LABEL[cand.status]}
                           </Badge>
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => navigate(`/saude/prontuario/${cand.id}`)}
@@ -965,7 +967,7 @@ export default function SaudeOcupacional() {
                     ))}
                 </tbody>
               </table>
-            </div>
+            </TabelaResponsiva>
           </Card>
         </div>
       )}
@@ -1045,8 +1047,8 @@ export default function SaudeOcupacional() {
           )}
 
           <Card className="min-w-0 overflow-hidden p-0">
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <TabelaResponsiva>
+              <table className="w-full min-w-[760px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
                     {[
@@ -1147,7 +1149,7 @@ export default function SaudeOcupacional() {
                     })}
                 </tbody>
               </table>
-            </div>
+            </TabelaResponsiva>
           </Card>
         </div>
       )}
@@ -1229,8 +1231,8 @@ export default function SaudeOcupacional() {
           )}
 
           <Card className="min-w-0 overflow-hidden p-0">
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full border-collapse text-left">
+            <TabelaResponsiva>
+              <table className="w-full min-w-[680px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-subcard/60">
                     {[
@@ -1311,7 +1313,7 @@ export default function SaudeOcupacional() {
                     ))}
                 </tbody>
               </table>
-            </div>
+            </TabelaResponsiva>
           </Card>
         </div>
       )}
