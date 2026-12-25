@@ -1,5 +1,6 @@
 import type { Epi, MotivoEntregaEpi } from '../types/api'
 import type { TomSemantico } from '../components/ui/Badge'
+import { formatarDias } from './format'
 
 export const MOTIVO_ENTREGA_LABEL: Record<MotivoEntregaEpi, string> = {
   ADMISSION: 'Admissão',
@@ -34,7 +35,7 @@ export function avaliarValidadeCa(epi: Epi): { rotulo: string; tom: TomSemantico
   }
   if (dias !== null && dias <= 30) {
     return {
-      rotulo: dias === 0 ? 'Vence hoje' : `Vence em ${dias}d`,
+      rotulo: dias === 0 ? 'Vence hoje' : `Vence em ${formatarDias(dias)}`,
       tom: 'alerta',
       vencidoOuProximo: true,
     }
@@ -45,7 +46,7 @@ export function avaliarValidadeCa(epi: Epi): { rotulo: string; tom: TomSemantico
 export function avaliarPrazoTroca(dataPrevistaTroca: string): { rotulo: string; tom: TomSemantico } {
   const dias = diasAteData(dataPrevistaTroca)
   if (dias === null) return { rotulo: '—', tom: 'neutro' }
-  if (dias < 0) return { rotulo: `Atrasado ${Math.abs(dias)}d`, tom: 'perigo' }
+  if (dias < 0) return { rotulo: `Atrasado há ${formatarDias(Math.abs(dias))}`, tom: 'perigo' }
   if (dias === 0) return { rotulo: 'Trocar hoje', tom: 'perigo' }
-  return { rotulo: `Em ${dias}d`, tom: 'alerta' }
+  return { rotulo: `Em ${formatarDias(dias)}`, tom: 'alerta' }
 }

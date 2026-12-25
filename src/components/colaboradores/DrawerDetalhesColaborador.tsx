@@ -12,7 +12,7 @@ import {
   STATUS_COLABORADOR_TOM,
   formatarDataBr,
 } from '../../utils/colaboradores'
-import { formatarNumero } from '../../utils/dashboard'
+import { formatarDias } from '../../utils/format'
 
 interface DrawerDetalhesColaboradorProps {
   colaboradorId: string | null
@@ -174,7 +174,7 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                         <dd className="mt-0.5 text-sm font-semibold text-main tabular-nums">
                           {formatarDataBr(colaborador.dataAdmissao)} ·{' '}
                           {colaborador.diasDeCasaAtuais !== null
-                            ? `${formatarNumero(colaborador.diasDeCasaAtuais)} dias`
+                            ? formatarDias(colaborador.diasDeCasaAtuais)
                             : 'Aguardando ASO'}
                         </dd>
                       </div>

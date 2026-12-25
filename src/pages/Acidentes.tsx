@@ -29,7 +29,7 @@ import {
   TIPO_ACIDENTE_TOM,
   formatarDataHoraBr,
 } from '../utils/acidentes'
-import { formatarNumero } from '../utils/dashboard'
+import { formatarNumero, pluralizar } from '../utils/format'
 
 export default function Acidentes() {
   const [acidentes, setAcidentes] = useState<Acidente[]>([])
@@ -197,7 +197,7 @@ export default function Acidentes() {
                 </p>
               </div>
               <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-                {formatarNumero(resumo.comCat)} CAT(s) emitida(s)
+                {pluralizar(resumo.comCat, 'CAT emitida', 'CATs emitidas')}
               </p>
             </Card>
 
@@ -319,10 +319,15 @@ export default function Acidentes() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
-          <span className="tabular-nums">
-            Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
-            <strong className="font-semibold text-main">{formatarNumero(acidentes.length)}</strong> ocorrência(s)
-          </span>
+          {carregando ? (
+            <Skeleton className="h-4 w-48" />
+          ) : (
+            <span className="tabular-nums">
+              Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
+              <strong className="font-semibold text-main">{formatarNumero(acidentes.length)}</strong>{' '}
+              {pluralizar(acidentes.length, 'ocorrência', 'ocorrências', false)}
+            </span>
+          )}
           {temFiltroAtivo && <span className="text-accent">Filtros ativos</span>}
         </div>
       </Card>

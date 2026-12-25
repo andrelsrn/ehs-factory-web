@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, CheckSquare, Loader2, TrendingDown, X } from 'lucide-react'
+import { AlertCircle, CheckSquare, Loader2, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { avaliarKaizen, getErrorMessage, getFieldErrors } from '../../services/api'
 import type { Kaizen, StatusKaizen } from '../../services/api'
 import { Badge } from '../ui/Badge'
 import { IconBox } from '../ui/IconBox'
 import { STATUS_KAIZEN_OPCOES } from '../../utils/kaizens'
-import { formatarNumero } from '../../utils/dashboard'
+import { calcularReducaoReba, formatarNumero } from '../../utils/format'
 
 interface ModalAvaliarKaizenProps {
   kaizen: Kaizen | null
@@ -47,11 +47,11 @@ export function ModalAvaliarKaizen({ kaizen, onFechar, onSucesso }: ModalAvaliar
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [kaizen, enviando, onFechar])
 
-  const previaReducao = (() => {
+  const previaReba = (() => {
     if (!kaizen || kaizen.pontuacaoErgonomicaAntes === null) return null
     const dep = pontuacaoDepois.trim() !== '' ? Number(pontuacaoDepois.trim()) : NaN
     if (!Number.isInteger(dep) || dep < 1 || dep > 15) return null
-    return kaizen.pontuacaoErgonomicaAntes - dep
+    return calcularReducaoReba(kaizen.pontuacaoErgonomicaAntes, dep)
   })()
 
   const aoEnviar = async (e: FormEvent) => {
@@ -164,9 +164,14 @@ export function ModalAvaliarKaizen({ kaizen, onFechar, onSucesso }: ModalAvaliar
                       ? `${formatarNumero(kaizen.pontuacaoErgonomicaAntes)} pts`
                       : 'Não informada'}
                   </span>
-                  {previaReducao !== null && previaReducao > 0 && (
-                    <Badge tom="sucesso">
-                      <TrendingDown className="mr-1 h-3 w-3" />-{formatarNumero(previaReducao)} pts REBA
+                  {previaReba && previaReba.reducao !== null && (
+                    <Badge tom={previaReba.piora ? 'perigo' : previaReba.melhora ? 'sucesso' : 'neutro'}>
+                      {previaReba.piora ? (
+                        <TrendingUp className="mr-1 h-3 w-3" />
+                      ) : previaReba.melhora ? (
+                        <TrendingDown className="mr-1 h-3 w-3" />
+                      ) : null}
+                      {previaReba.deltaRotulo} REBA{previaReba.piora ? ' · Piora' : ''}
                     </Badge>
                   )}
                 </div>

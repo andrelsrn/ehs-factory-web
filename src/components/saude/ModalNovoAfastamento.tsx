@@ -12,6 +12,7 @@ import {
 import type { Acidente, Afastamento, Colaborador } from '../../services/api'
 import { IconBox } from '../ui/IconBox'
 import { STATUS_COLABORADOR_LABEL, formatarDataBr, hojeIso } from '../../utils/colaboradores'
+import { formatarDias } from '../../utils/format'
 import { calcularDiasAfastamento } from '../../utils/saude'
 
 interface ModalNovoAfastamentoProps {
@@ -50,7 +51,7 @@ export function ModalNovoAfastamento({ aberto, onFechar, onSucesso }: ModalNovoA
     setErroAux(null)
     try {
       const [pagColab, listaAcidentes] = await Promise.all([
-        getColaboradores({ page: 0, size: 200 }),
+        getColaboradores({ page: 0, size: 1000 }),
         getAcidentes(),
       ])
       setColaboradores(pagColab.content ?? [])
@@ -307,7 +308,7 @@ export function ModalNovoAfastamento({ aberto, onFechar, onSucesso }: ModalNovoA
                   >
                     {previaDias > 15 && <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />}
                     <span>
-                      Período calculado: <strong>{previaDias} dia(s)</strong>.
+                      Período calculado: <strong>{formatarDias(previaDias)}</strong>.
                       {previaDias > 15
                         ? ' Superior a 15 dias — gera encaminhamento automático ao INSS e atualiza o status do colaborador para Afastado.'
                         : ''}

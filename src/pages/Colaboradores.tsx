@@ -25,21 +25,20 @@ import {
   STATUS_COLABORADOR_TOM,
   formatarDataBr,
 } from '../utils/colaboradores'
-import { formatarNumero } from '../utils/dashboard'
+import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
 const TAMANHO_PAGINA = 10
+const LOTE_BUSCA_GLOBAL = 1000
 
 export default function Colaboradores() {
-  const [colaboradores, setColaboradores] = useState<Colaborador[]>([])
+  const [todosColaboradores, setTodosColaboradores] = useState<Colaborador[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
   const [pagina, setPagina] = useState(0)
-  const [totalPaginas, setTotalPaginas] = useState(1)
-  const [totalElementos, setTotalElementos] = useState(0)
 
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  // Filtros client-side
+  // Filtros globais sobre toda a base em cache no cliente
   const [busca, setBusca] = useState('')
   const [setorFiltro, setSetorFiltro] = useState('')
   const [statusFiltro, setStatusFiltro] = useState<'' | StatusColaborador>('')
@@ -50,15 +49,25 @@ export default function Colaboradores() {
   const [detalheId, setDetalheId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarColaboradores = useCallback(async (pageIndex: number) => {
+  const carregarBaseCompleta = useCallback(async () => {
     setCarregando(true)
     setErro(null)
     try {
-      const resposta = await getColaboradores({ page: pageIndex, size: TAMANHO_PAGINA })
-      const lista = resposta.content ?? []
-      setColaboradores(lista)
-      setTotalElementos(resposta.totalElements ?? lista.length)
-      setTotalPaginas(Math.max(1, resposta.totalPages ?? 1))
+      const primeira = await getColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL })
+      let acumulado = [...(primeira.content ?? [])]
+      const paginasRestantes = (primeira.totalPages ?? 1) - 1
+
+      if (paginasRestantes > 0) {
+        const promessas = Array.from({ length: paginasRestantes }, (_, idx) =>
+          getColaboradores({ page: idx + 1, size: LOTE_BUSCA_GLOBAL })
+        )
+        const extras = await Promise.all(promessas)
+        for (const p of extras) {
+          acumulado = acumulado.concat(p.content ?? [])
+        }
+      }
+
+      setTodosColaboradores(acumulado)
     } catch (e) {
       setErro(getErrorMessage(e))
     } finally {
@@ -67,8 +76,8 @@ export default function Colaboradores() {
   }, [])
 
   useEffect(() => {
-    void carregarColaboradores(pagina)
-  }, [pagina, carregarColaboradores])
+    void carregarBaseCompleta()
+  }, [carregarBaseCompleta])
 
   useEffect(() => {
     void getSetores()
@@ -86,7 +95,7 @@ export default function Colaboradores() {
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return colaboradores.filter((c) => {
+    return todosColaboradores.filter((c) => {
       if (setorFiltro && c.setorId !== setorFiltro) return false
       if (statusFiltro && c.status !== statusFiltro) return false
       if (!termo) return true
@@ -96,7 +105,14 @@ export default function Colaboradores() {
         c.cargo.toLowerCase().includes(termo)
       )
     })
-  }, [colaboradores, busca, setorFiltro, statusFiltro])
+  }, [todosColaboradores, busca, setorFiltro, statusFiltro])
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANHO_PAGINA))
+  const paginaSegura = Math.min(pagina, totalPaginas - 1)
+  const itensPagina = useMemo(() => {
+    const inicio = paginaSegura * TAMANHO_PAGINA
+    return filtrados.slice(inicio, inicio + TAMANHO_PAGINA)
+  }, [filtrados, paginaSegura])
 
   const temFiltroAtivo = Boolean(busca.trim() || setorFiltro || statusFiltro)
 
@@ -104,20 +120,18 @@ export default function Colaboradores() {
     setBusca('')
     setSetorFiltro('')
     setStatusFiltro('')
+    setPagina(0)
   }
 
   const aoCadastrarSucesso = (criado: Colaborador) => {
     setToast(`Colaborador "${criado.nomeCompleto}" cadastrado com sucesso.`)
-    if (pagina === 0) {
-      void carregarColaboradores(0)
-    } else {
-      setPagina(0)
-    }
+    setPagina(0)
+    void carregarBaseCompleta()
   }
 
   const aoEditarSucesso = (atualizado: Colaborador) => {
     setToast(`Dados de "${atualizado.nomeCompleto}" atualizados com sucesso.`)
-    void carregarColaboradores(pagina)
+    void carregarBaseCompleta()
   }
 
   const abrirEdicao = (colab: Colaborador) => {
@@ -178,15 +192,21 @@ export default function Colaboradores() {
             <input
               type="text"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por nome, matrícula ou cargo..."
+              onChange={(e) => {
+                setBusca(e.target.value)
+                setPagina(0)
+              }}
+              placeholder="Buscar por nome, matrícula ou cargo em toda a base..."
               aria-label="Buscar por nome, matrícula ou cargo"
               className={`${inputCls} pr-9 pl-10`}
             />
             {busca && (
               <button
                 type="button"
-                onClick={() => setBusca('')}
+                onClick={() => {
+                  setBusca('')
+                  setPagina(0)
+                }}
                 aria-label="Limpar busca"
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-card hover:text-main"
               >
@@ -198,7 +218,10 @@ export default function Colaboradores() {
           <div className="md:col-span-3">
             <select
               value={setorFiltro}
-              onChange={(e) => setSetorFiltro(e.target.value)}
+              onChange={(e) => {
+                setSetorFiltro(e.target.value)
+                setPagina(0)
+              }}
               aria-label="Filtrar por setor"
               className={inputCls}
             >
@@ -214,7 +237,10 @@ export default function Colaboradores() {
           <div className="md:col-span-2">
             <select
               value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value as '' | StatusColaborador)}
+              onChange={(e) => {
+                setStatusFiltro(e.target.value as '' | StatusColaborador)
+                setPagina(0)
+              }}
               aria-label="Filtrar por status"
               className={inputCls}
             >
@@ -240,13 +266,19 @@ export default function Colaboradores() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
-          <span className="tabular-nums">
-            Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
-            <strong className="font-semibold text-main">{formatarNumero(colaboradores.length)}</strong> registro(s) nesta
-            página
-            {totalElementos > colaboradores.length && ` · ${formatarNumero(totalElementos)} no total`}
-          </span>
-          {temFiltroAtivo && <span className="text-accent">Filtros aplicados na página atual</span>}
+          {carregando ? (
+            <Skeleton className="h-4 w-56" />
+          ) : (
+            <span className="tabular-nums">
+              Exibindo <strong className="font-semibold text-main">{formatarNumero(itensPagina.length)}</strong> de{' '}
+              <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong>{' '}
+              {pluralizar(filtrados.length, 'registro', 'registros', false)}
+              {temFiltroAtivo &&
+                todosColaboradores.length !== filtrados.length &&
+                ` · ${pluralizar(todosColaboradores.length, 'colaborador', 'colaboradores')} no total`}
+            </span>
+          )}
+          {temFiltroAtivo && !carregando && <span className="text-accent">Busca global ativa em toda a base</span>}
         </div>
       </Card>
 
@@ -259,7 +291,7 @@ export default function Colaboradores() {
           <span>{erro}</span>
           <button
             type="button"
-            onClick={() => void carregarColaboradores(pagina)}
+            onClick={() => void carregarBaseCompleta()}
             className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm transition-opacity hover:opacity-90"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -285,8 +317,9 @@ export default function Colaboradores() {
                 ].map((coluna) => (
                   <th
                     key={coluna}
-                    className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${coluna === 'Ação' ? 'text-right' : ''
-                      }`}
+                    className={`px-5 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
+                      coluna === 'Ação' ? 'text-right' : ''
+                    }`}
                   >
                     {coluna}
                   </th>
@@ -323,7 +356,7 @@ export default function Colaboradores() {
                   </tr>
                 ))}
 
-              {!carregando && !erro && filtrados.length === 0 && (
+              {!carregando && !erro && itensPagina.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-2 text-muted">
@@ -344,7 +377,7 @@ export default function Colaboradores() {
               )}
 
               {!carregando &&
-                filtrados.map((colab) => (
+                itensPagina.map((colab) => (
                   <tr
                     key={colab.id}
                     onClick={() => setDetalheId(colab.id)}
@@ -367,7 +400,7 @@ export default function Colaboradores() {
                       <p className="text-sm font-medium text-main">{formatarDataBr(colab.dataAdmissao)}</p>
                       <p className="mt-0.5 text-xs text-muted">
                         {colab.diasDeCasaAtuais !== null
-                          ? `${formatarNumero(colab.diasDeCasaAtuais)} dias`
+                          ? formatarDias(colab.diasDeCasaAtuais)
                           : 'Aguardando ASO'}
                       </p>
                     </td>
@@ -412,29 +445,37 @@ export default function Colaboradores() {
 
         {/* Rodapé de paginação */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted">
-          <span className="tabular-nums">
-            Total de <strong className="font-semibold text-main">{formatarNumero(totalElementos)}</strong>{' '}
-            colaborador(es)
-          </span>
+          {carregando ? (
+            <Skeleton className="h-4 w-40" />
+          ) : (
+            <span className="tabular-nums">
+              Total de <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong>{' '}
+              {pluralizar(filtrados.length, 'colaborador', 'colaboradores', false)}
+            </span>
+          )}
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={carregando || pagina <= 0}
-              onClick={() => setPagina((p) => Math.max(0, p - 1))}
+              disabled={carregando || paginaSegura <= 0}
+              onClick={() => setPagina(Math.max(0, paginaSegura - 1))}
               className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Anterior
             </button>
-            <span className="px-2 font-medium text-body tabular-nums">
-              Página <strong className="text-main">{pagina + 1}</strong> de{' '}
-              <strong className="text-main">{totalPaginas}</strong>
-            </span>
+            {carregando ? (
+              <Skeleton className="h-4 w-24" />
+            ) : (
+              <span className="px-2 font-medium text-body tabular-nums">
+                Página <strong className="text-main">{paginaSegura + 1}</strong> de{' '}
+                <strong className="text-main">{totalPaginas}</strong>
+              </span>
+            )}
             <button
               type="button"
-              disabled={carregando || pagina + 1 >= totalPaginas}
-              onClick={() => setPagina((p) => p + 1)}
+              disabled={carregando || paginaSegura + 1 >= totalPaginas}
+              onClick={() => setPagina(paginaSegura + 1)}
               className="inline-flex items-center gap-1 rounded-full border border-line bg-subcard px-3.5 py-1.5 font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
             >
               Próxima

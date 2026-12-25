@@ -31,21 +31,24 @@ import {
   YAxis,
 } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
-import { getConsultas, getDashboard, getErrorMessage } from '../services/api'
+import { getConsultas, getDashboard, getErrorMessage, getKaizens } from '../services/api'
 import type {
   AcidentePorParteCorpo,
   AcidentePorSetor,
   ComparativoPeriodoAnterior,
   ConsultaOcupacional,
   DashboardCompletoResponse,
+  Kaizen,
   KpisGerais,
-  ResumoOperacionalDashboard,
 } from '../services/api'
+import { formatarMesReferencia } from '../utils/dashboard'
 import {
-  formatarMesReferencia,
+  agregarRebaKaizens,
   formatarNumero,
   formatarPercentual,
-} from '../utils/dashboard'
+  formatarSaldoReba,
+  pluralizar,
+} from '../utils/format'
 import { formatarDataBr, hojeIso } from '../utils/colaboradores'
 import { formatarGrupoAnatomico } from '../utils/acidentes'
 import {
@@ -159,6 +162,7 @@ interface CartaoKpi {
   titulo: string
   valor: number
   subtitulo: string
+  subtituloRisco?: boolean
   icon: ComponentType<{ className?: string }>
   cor: 'sky' | 'red' | 'amber' | 'emerald'
   destino: string
@@ -167,19 +171,19 @@ interface CartaoKpi {
 
 function montarKpis(
   k: KpisGerais,
-  resumoOp?: ResumoOperacionalDashboard,
+  subtituloReba: string,
+  rebaPiora: boolean,
   comp?: ComparativoPeriodoAnterior
 ): CartaoKpi[] {
   const n = formatarNumero
   const efetivoTotal = k.colaboradoresAtivos + k.colaboradoresAfastados
   const percentualAfastados = efetivoTotal > 0 ? (k.colaboradoresAfastados / efetivoTotal) * 100 : 0
-  const ptsReba = resumoOp?.pontosRiscoErgonomicoReduzidos ?? 0
 
   return [
     {
       titulo: 'Colaboradores Ativos',
       valor: k.colaboradoresAtivos,
-      subtitulo: `${n(k.colaboradoresAfastados)} afastado(s) (${formatarPercentual(percentualAfastados)})`,
+      subtitulo: `${pluralizar(k.colaboradoresAfastados, 'afastado')} (${formatarPercentual(percentualAfastados)})`,
       icon: Users,
       cor: 'sky',
       destino: '/colaboradores',
@@ -187,14 +191,18 @@ function montarKpis(
     {
       titulo: 'Acidentes no Período',
       valor: k.totalAcidentesTipicosETrajeto,
-      subtitulo: `${n(k.acidentesComAfastamento)} c/ afastamento · ${n(k.totalQuaseAcidentes)} quase-acidente(s)`,
+      subtitulo: `${n(k.acidentesComAfastamento)} c/ afastamento · ${pluralizar(
+        k.totalQuaseAcidentes,
+        'quase-acidente',
+        'quase-acidentes'
+      )}`,
       icon: AlertTriangle,
       cor: 'red',
       destino: '/acidentes',
       comparativo: badgeVariacao(comp?.variacaoAcidentes),
     },
     {
-      titulo: 'EPIs a Vencer (15d)',
+      titulo: 'EPIs a Vencer (15 dias)',
       valor: k.episVencendoEm15Dias,
       subtitulo: 'Troca preventiva NR-06',
       icon: HardHat,
@@ -204,9 +212,10 @@ function montarKpis(
     {
       titulo: 'Kaizens (Seg. e Ergonomia)',
       valor: k.kaizensImplantados,
-      subtitulo: `-${n(ptsReba)} pts REBA reduzidos`,
+      subtitulo: subtituloReba,
+      subtituloRisco: rebaPiora,
       icon: Lightbulb,
-      cor: 'emerald',
+      cor: rebaPiora ? 'red' : 'emerald',
       destino: '/kaizens',
     },
   ]
@@ -218,29 +227,39 @@ export default function Dashboard() {
   const cores = CORES_GRAFICO[tema]
   const eixo = { fontSize: 12, fill: cores.eixo }
 
-  // Estado principal (/api/v1/dashboard)
+  // Estado principal (/api/v1/dashboard) + Kaizens para cálculo REBA unificado
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [exibirSetoresZerados, setExibirSetoresZerados] = useState(true)
   const [dados, setDados] = useState<DashboardCompletoResponse | null>(null)
+  const [kaizensLista, setKaizensLista] = useState<Kaizen[] | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
   // Agenda clínica do dia (/api/v1/saude/consultas)
-  const [consultas, setConsultas] = useState<ConsultaOcupacional[]>([])
+  const [consultas, setConsultas] = useState<ConsultaOcupacional[] | null>(null)
   const [carregandoConsultas, setCarregandoConsultas] = useState(true)
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
 
   const carregarDashboard = useCallback(async (inicio: string, fim: string) => {
     setCarregando(true)
     setErro(null)
-    try {
-      setDados(await getDashboard({ dataInicio: inicio, dataFim: fim }))
-    } catch (e) {
-      setErro(getErrorMessage(e))
-    } finally {
-      setCarregando(false)
+    const [resDash, resKaizens] = await Promise.allSettled([
+      getDashboard({ dataInicio: inicio, dataFim: fim }),
+      getKaizens(),
+    ])
+
+    if (resDash.status === 'fulfilled') {
+      setDados(resDash.value)
+    } else {
+      setErro(getErrorMessage(resDash.reason))
     }
+
+    if (resKaizens.status === 'fulfilled') {
+      setKaizensLista(resKaizens.value)
+    }
+
+    setCarregando(false)
   }, [])
 
   const carregarAgenda = useCallback(async () => {
@@ -268,16 +287,38 @@ export default function Dashboard() {
 
   const hojeData = hojeIso()
   const atendimentosHojeLista = useMemo(() => {
-    return consultas
+    return (consultas ?? [])
       .filter((c) => (c.agendadaPara ?? '').slice(0, 10) === hojeData)
       .sort((a, b) => a.agendadaPara.localeCompare(b.agendadaPara))
   }, [consultas, hojeData])
 
   const resumoOp = dados?.resumoOperacional
+  const carregandoAtendimentosBadge = carregando && carregandoConsultas
   const qtdAtendimentosHoje = resumoOp?.atendimentosHoje ?? atendimentosHojeLista.length
 
+  const rebaDashboard = useMemo(() => {
+    if (kaizensLista !== null) {
+      const inicioRef = dados?.dataInicioFiltro
+      const fimRef = dados?.dataFimFiltro
+      const filtradosNoPeriodo = kaizensLista.filter((k) => {
+        const dataCriacao = (k.criadoEm ?? '').slice(0, 10)
+        if (!dataCriacao) return true
+        if (inicioRef && dataCriacao < inicioRef) return false
+        if (fimRef && dataCriacao > fimRef) return false
+        return true
+      })
+      return agregarRebaKaizens(filtradosNoPeriodo)
+    }
+    return formatarSaldoReba(resumoOp?.pontosRiscoErgonomicoReduzidos)
+  }, [kaizensLista, dados?.dataInicioFiltro, dados?.dataFimFiltro, resumoOp?.pontosRiscoErgonomicoReduzidos])
+
   const kpis = dados?.kpisGerais
-    ? montarKpis(dados.kpisGerais, dados.resumoOperacional, dados.comparativoPeriodoAnterior)
+    ? montarKpis(
+        dados.kpisGerais,
+        rebaDashboard.subtituloDashboard,
+        rebaDashboard.pioraLiquida,
+        dados.comparativoPeriodoAnterior
+      )
     : []
 
   const dadosTendencia = useMemo(
@@ -406,7 +447,7 @@ export default function Dashboard() {
               Dias Sem Acidentes c/ Afastamento
             </p>
 
-            {carregando ? (
+            {carregando || (!dados && !erro) ? (
               <div className="mt-3 space-y-2">
                 <Skeleton className="h-12 w-32 bg-white/15" />
                 <Skeleton className="h-3.5 w-48 bg-white/15" />
@@ -417,14 +458,19 @@ export default function Dashboard() {
                   {formatarNumero(resumoOp.diasSemAcidenteComAfastamento)}
                 </span>
                 <span className="text-sm font-semibold text-[#6EE7B7]">
-                  {resumoOp.diasSemAcidenteComAfastamento === 1 ? 'dia consecutivo' : 'dias consecutivos'}
+                  {pluralizar(
+                    resumoOp.diasSemAcidenteComAfastamento,
+                    'dia consecutivo',
+                    'dias consecutivos',
+                    false
+                  )}
                 </span>
               </div>
             ) : (
               <p className="mt-3 text-lg font-bold tracking-tight text-[#F1F5F9]">Sem registro c/ afastamento</p>
             )}
 
-            {!carregando && (
+            {!carregando && dados && (
               <p className="mt-1.5 text-xs text-sky-100/75 tabular-nums">
                 {resumoOp?.ultimoAcidenteComAfastamento
                   ? `Último registro c/ afastamento: ${formatarDataBr(resumoOp.ultimoAcidenteComAfastamento)}`
@@ -435,27 +481,36 @@ export default function Dashboard() {
 
           {/* Rodapé compacto do Hero: Atendimentos hoje + Razão QA/ACD */}
           <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-xs">
-            <Link
-              to="/saude"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
-            >
-              <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
-              <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
-              <span>atendimento(s) hoje</span>
-            </Link>
+            {carregando || (!dados && !erro) ? (
+              <>
+                <Skeleton className="h-7 w-40 rounded-full bg-white/15" />
+                <Skeleton className="h-7 w-32 rounded-full bg-white/15" />
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/saude"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
+                >
+                  <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
+                  <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
+                  <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
+                </Link>
 
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-sky-100/85 tabular-nums">
-              Razão QA/ACD:{' '}
-              <strong className="font-mono text-white">
-                {formatarNumero(resumoOp?.razaoQuaseAcidentePorAcidente ?? 0)}
-              </strong>
-            </span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-sky-100/85 tabular-nums">
+                  Razão QA/ACD:{' '}
+                  <strong className="font-mono text-white">
+                    {formatarNumero(resumoOp?.razaoQuaseAcidentePorAcidente ?? null)}
+                  </strong>
+                </span>
+              </>
+            )}
           </div>
         </motion.div>
 
         {/* Grade 2x2 de KPIs (xl:col-span-8) */}
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-8">
-          {carregando &&
+          {(carregando || (!dados && !erro)) &&
             Array.from({ length: 4 }, (_, i) => (
               <Card key={i} className="flex h-full min-w-0 flex-col justify-between gap-3 p-[18px]">
                 <Skeleton className="h-9 w-9 rounded-xl" />
@@ -467,13 +522,14 @@ export default function Dashboard() {
               </Card>
             ))}
 
-          {!carregando && !erro && kpis.length === 0 && (
+          {!carregando && dados && kpis.length === 0 && (
             <Card className="p-5 sm:col-span-2">
               <SemDados />
             </Card>
           )}
 
           {!carregando &&
+            dados &&
             kpis.map((kpi) => (
               <div
                 key={kpi.titulo}
@@ -508,7 +564,13 @@ export default function Dashboard() {
                     </p>
                   </div>
 
-                  <p className="mt-1.5 text-xs text-muted tabular-nums">{kpi.subtitulo}</p>
+                  <p
+                    className={`mt-1.5 text-xs tabular-nums ${
+                      kpi.subtituloRisco ? 'font-semibold text-risk' : 'text-muted'
+                    }`}
+                  >
+                    {kpi.subtitulo}
+                  </p>
                 </Card>
               </div>
             ))}
@@ -524,10 +586,10 @@ export default function Dashboard() {
           carregando={carregando}
           altura={280}
           extra={
-            dados?.kpisGerais ? (
+            !carregando && dados?.kpisGerais ? (
               <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                 <Badge tom="alerta">
-                  {formatarNumero(dados.kpisGerais.totalDiasPerdidosAfastamento)} dias perdidos
+                  {pluralizar(dados.kpisGerais.totalDiasPerdidosAfastamento, 'dia perdido', 'dias perdidos')}
                 </Badge>
                 {dados.kpisGerais.encaminhamentosInss > 0 && (
                   <Badge tom="perigo">{formatarNumero(dados.kpisGerais.encaminhamentosInss)} INSS</Badge>
@@ -597,9 +659,13 @@ export default function Dashboard() {
             titulo="Atendimentos de Hoje"
             subtitulo={`Agenda clínica (${formatarDataBr(hojeData)})`}
             extra={
-              <Badge tom={qtdAtendimentosHoje > 0 ? 'info' : 'neutro'}>
-                <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>&nbsp;hoje
-              </Badge>
+              carregandoAtendimentosBadge ? (
+                <Skeleton className="h-5 w-16 rounded-full" />
+              ) : (
+                <Badge tom={qtdAtendimentosHoje > 0 ? 'info' : 'neutro'}>
+                  <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>&nbsp;hoje
+                </Badge>
+              )
             }
           />
 

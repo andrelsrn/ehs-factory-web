@@ -54,7 +54,7 @@ import {
 } from '../utils/saude'
 import { formatarDataHoraBr } from '../utils/acidentes'
 import { STATUS_COLABORADOR_LABEL, STATUS_COLABORADOR_TOM } from '../utils/colaboradores'
-import { formatarNumero } from '../utils/dashboard'
+import { formatarNumero } from '../utils/format'
 
 type AbaProntuario = 'TIMELINE' | 'MEDICINA' | 'FONOAUDIOLOGIA' | 'PSICOLOGIA'
 
@@ -302,7 +302,7 @@ export default function ProntuarioDigital() {
     'mt-1 block w-full rounded-xl border border-line bg-subcard px-3.5 py-2 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
 
   const abas: ReadonlyArray<{ id: AbaProntuario; rotulo: string }> = [
-    { id: 'TIMELINE', rotulo: `Linha do Tempo (${formatarNumero(entradasOrdenadas.length)})` },
+    { id: 'TIMELINE', rotulo: 'Linha do Tempo' },
     { id: 'MEDICINA', rotulo: 'Medicina / ASO' },
     { id: 'FONOAUDIOLOGIA', rotulo: 'Fonoaudiologia' },
     { id: 'PSICOLOGIA', rotulo: 'Psicologia' },
@@ -594,11 +594,23 @@ export default function ProntuarioDigital() {
                     role="tab"
                     aria-selected={ativa}
                     onClick={() => setAba(item.id)}
-                    className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                       ativa ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'
                     }`}
                   >
-                    {item.rotulo}
+                    <span>{item.rotulo}</span>
+                    {item.id === 'TIMELINE' &&
+                      (carregando ? (
+                        <Skeleton className="h-4 w-6 rounded-full" />
+                      ) : (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                            ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
+                          }`}
+                        >
+                          {formatarNumero(entradasOrdenadas.length)}
+                        </span>
+                      ))}
                   </button>
                 )
               })}

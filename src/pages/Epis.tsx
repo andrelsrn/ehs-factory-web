@@ -23,7 +23,7 @@ import { ModalNovoEpi } from '../components/epis/ModalNovoEpi'
 import { ModalEntregaEpi } from '../components/epis/ModalEntregaEpi'
 import { MOTIVO_ENTREGA_LABEL, avaliarPrazoTroca, avaliarValidadeCa } from '../utils/epis'
 import { formatarDataBr } from '../utils/colaboradores'
-import { formatarNumero } from '../utils/dashboard'
+import { formatarDias, formatarNumero, formatarUnidades, pluralizar } from '../utils/format'
 
 type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_ALERTA' | 'ESTOQUE_BAIXO'
 
@@ -218,32 +218,47 @@ export default function Epis() {
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
-                {resumo.semEstoque > 0 ? `${formatarNumero(resumo.semEstoque)} item(ns) sem estoque` : 'Estoque ativo'}
+                {resumo.semEstoque > 0
+                  ? pluralizar(resumo.semEstoque, 'item sem estoque', 'itens sem estoque')
+                  : 'Estoque ativo'}
               </p>
             </Card>
 
             <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
               <div>
                 <IconBox icon={ShieldCheck} cor={resumo.casVencidos > 0 ? 'red' : 'amber'} />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Atenção de CA (30d)</p>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Atenção de CA (30 dias)</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.casEmAlerta)}
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
-                {formatarNumero(resumo.casVencidos)} CA(s) vencido(s)
+                {pluralizar(resumo.casVencidos, 'CA vencido', 'CAs vencidos')}
               </p>
             </Card>
 
             <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-              <div>
-                <IconBox icon={CalendarClock} cor="amber" />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">{`Trocas Preventivas (${diasAlerta}d)`}</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {carregandoVencendo ? '—' : formatarNumero(entregasVencendo.length)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-muted">Entregas próximas do vencimento</p>
+              {carregandoVencendo ? (
+                <div className="flex flex-col gap-3">
+                  <Skeleton className="h-9 w-9 rounded-xl" />
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-3 w-36" />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <IconBox icon={CalendarClock} cor="amber" />
+                    <p className="mt-3 text-[12.5px] font-semibold text-body">
+                      {`Trocas Preventivas (${formatarDias(diasAlerta)})`}
+                    </p>
+                    <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                      {formatarNumero(entregasVencendo.length)}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted">Entregas próximas do vencimento</p>
+                </>
+              )}
             </Card>
           </>
         )}
@@ -283,7 +298,7 @@ export default function Epis() {
             >
               <option value="TODOS">Todos os EPIs</option>
               <option value="CA_VALIDO">Somente CA válido</option>
-              <option value="CA_ALERTA">CA vencido ou vencendo em 30d</option>
+              <option value="CA_ALERTA">CA vencido ou vencendo em 30 dias</option>
               <option value="ESTOQUE_BAIXO">Estoque baixo (≤ 10 un.)</option>
             </select>
           </div>
@@ -301,10 +316,15 @@ export default function Epis() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
-          <span className="tabular-nums">
-            Exibindo <strong className="font-semibold text-main">{formatarNumero(episFiltrados.length)}</strong> de{' '}
-            <strong className="font-semibold text-main">{formatarNumero(epis.length)}</strong> equipamento(s)
-          </span>
+          {carregandoEpis ? (
+            <Skeleton className="h-4 w-48" />
+          ) : (
+            <span className="tabular-nums">
+              Exibindo <strong className="font-semibold text-main">{formatarNumero(episFiltrados.length)}</strong> de{' '}
+              <strong className="font-semibold text-main">{formatarNumero(epis.length)}</strong>{' '}
+              {pluralizar(epis.length, 'equipamento', 'equipamentos', false)}
+            </span>
+          )}
           {temFiltroAtivo && <span className="text-accent">Filtro ativo no catálogo</span>}
         </div>
       </Card>
@@ -423,12 +443,12 @@ export default function Epis() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-sm text-body tabular-nums">
-                        {formatarNumero(epi.vidaUtilDias)} dias
+                        {formatarDias(epi.vidaUtilDias)}
                       </td>
                       <td className="px-5 py-3.5 tabular-nums">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-main">
-                            {formatarNumero(epi.quantidadeEstoque)} un.
+                            {formatarUnidades(epi.quantidadeEstoque)}
                           </span>
                           {semEstoque && <Badge tom="perigo">Sem estoque</Badge>}
                           {estoqueBaixo && <Badge tom="alerta">Estoque baixo</Badge>}

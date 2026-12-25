@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Lightbulb,
   TrendingDown,
+  TrendingUp,
   User,
   X,
 } from 'lucide-react'
@@ -21,7 +22,7 @@ import {
   STATUS_KAIZEN_TOM,
 } from '../../utils/kaizens'
 import { formatarDataHoraBr } from '../../utils/acidentes'
-import { formatarNumero } from '../../utils/dashboard'
+import { calcularReducaoReba, formatarNumero } from '../../utils/format'
 
 interface DrawerDetalhesKaizenProps {
   kaizen: Kaizen | null
@@ -41,9 +42,11 @@ export function DrawerDetalhesKaizen({ kaizen, onFechar, onAvaliar }: DrawerDeta
 
   const temErgonomia =
     kaizen !== null &&
-    (kaizen.pontuacaoErgonomicaAntes !== null ||
-      kaizen.pontuacaoErgonomicaDepois !== null ||
-      (kaizen.reducaoRiscoErgonomico !== null && kaizen.reducaoRiscoErgonomico > 0))
+    (kaizen.pontuacaoErgonomicaAntes !== null || kaizen.pontuacaoErgonomicaDepois !== null)
+
+  const reba = kaizen
+    ? calcularReducaoReba(kaizen.pontuacaoErgonomicaAntes, kaizen.pontuacaoErgonomicaDepois)
+    : null
 
   const temImagens = kaizen !== null && Boolean(kaizen.urlImagemAntes || kaizen.urlImagemDepois)
 
@@ -136,16 +139,20 @@ export function DrawerDetalhesKaizen({ kaizen, onFechar, onAvaliar }: DrawerDeta
               </div>
 
               {/* Impacto Ergonômico */}
-              {temErgonomia && (
+              {temErgonomia && reba && (
                 <div className="rounded-2xl border border-line bg-subcard p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted">
                       Avaliação de Risco Ergonômico (REBA)
                     </p>
-                    {kaizen.reducaoRiscoErgonomico !== null && kaizen.reducaoRiscoErgonomico > 0 && (
-                      <Badge tom="sucesso">
-                        <TrendingDown className="mr-1 h-3 w-3" />-{formatarNumero(kaizen.reducaoRiscoErgonomico)} pts
-                        REBA
+                    {reba.reducao !== null && (
+                      <Badge tom={reba.piora ? 'perigo' : reba.melhora ? 'sucesso' : 'neutro'}>
+                        {reba.piora ? (
+                          <TrendingUp className="mr-1 h-3 w-3" />
+                        ) : reba.melhora ? (
+                          <TrendingDown className="mr-1 h-3 w-3" />
+                        ) : null}
+                        {reba.deltaRotulo} REBA{reba.piora ? ' · Piora' : ''}
                       </Badge>
                     )}
                   </div>
@@ -161,7 +168,11 @@ export function DrawerDetalhesKaizen({ kaizen, onFechar, onAvaliar }: DrawerDeta
                     <ArrowRight className="h-5 w-5 text-muted" />
                     <div>
                       <span className="text-xs text-muted">Depois</span>
-                      <p className="text-xl font-bold text-success">
+                      <p
+                        className={`text-xl font-bold ${
+                          reba.piora ? 'text-risk' : reba.melhora ? 'text-success' : 'text-main'
+                        }`}
+                      >
                         {kaizen.pontuacaoErgonomicaDepois !== null
                           ? `${formatarNumero(kaizen.pontuacaoErgonomicaDepois)} pts`
                           : 'Aguardando avaliação'}

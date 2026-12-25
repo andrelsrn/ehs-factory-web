@@ -60,7 +60,7 @@ import {
   STATUS_COLABORADOR_TOM,
   formatarDataBr,
 } from '../utils/colaboradores'
-import { formatarNumero } from '../utils/dashboard'
+import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
 type AbaSaude = 'CONSULTAS' | 'CANDIDATOS' | 'AFASTAMENTOS' | 'EQUIPE'
 
@@ -140,7 +140,7 @@ export default function SaudeOcupacional() {
     setCarregandoColab(true)
     setErroColab(null)
     try {
-      const pag = await getColaboradores({ page: 0, size: 200 })
+      const pag = await getColaboradores({ page: 0, size: 1000 })
       const lista = pag.content ?? []
       setColaboradores(lista)
       return lista
@@ -307,11 +307,11 @@ export default function SaudeOcupacional() {
   const inputCls =
     'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
 
-  const abas: ReadonlyArray<{ id: AbaSaude; rotulo: string; contador: number }> = [
-    { id: 'CONSULTAS', rotulo: 'Consultas & ASOs', contador: consultas.length },
-    { id: 'CANDIDATOS', rotulo: 'Candidatos (ASO)', contador: candidatos.length },
-    { id: 'AFASTAMENTOS', rotulo: 'Afastamentos & INSS', contador: afastamentos.length },
-    { id: 'EQUIPE', rotulo: 'Equipe Médica', contador: equipe.length },
+  const abas: ReadonlyArray<{ id: AbaSaude; rotulo: string; contador: number; carregando: boolean }> = [
+    { id: 'CONSULTAS', rotulo: 'Consultas & ASOs', contador: consultas.length, carregando: carregandoConsultas },
+    { id: 'CANDIDATOS', rotulo: 'Candidatos (ASO)', contador: candidatos.length, carregando: carregandoColab },
+    { id: 'AFASTAMENTOS', rotulo: 'Afastamentos & INSS', contador: afastamentos.length, carregando: carregandoAfastamentos },
+    { id: 'EQUIPE', rotulo: 'Equipe Médica', contador: equipe.length, carregando: carregandoEquipe },
   ]
 
   return (
@@ -393,52 +393,96 @@ export default function SaudeOcupacional() {
 
       {/* Cards de resumo executivo */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-          <div>
-            <IconBox icon={CalendarClock} cor="sky" />
-            <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Consultas &amp; ASOs</p>
-            <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
-              {carregandoConsultas ? '—' : formatarNumero(consultas.length)}
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-            {formatarNumero(resumo.agendadas)} agendada(s) · {formatarNumero(resumo.aptos)} apto(s)
-          </p>
+        <Card destaque={!carregandoConsultas} className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+          {carregandoConsultas ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </div>
+          ) : (
+            <>
+              <div>
+                <IconBox icon={CalendarClock} cor="sky" />
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Consultas &amp; ASOs</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                  {formatarNumero(consultas.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
+                {pluralizar(resumo.agendadas, 'agendada', 'agendadas')} · {pluralizar(resumo.aptos, 'apto', 'aptos')}
+              </p>
+            </>
+          )}
         </Card>
 
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-          <div>
-            <IconBox icon={UserCheck} cor="emerald" />
-            <p className="mt-3 text-[12.5px] font-semibold text-body">Candidatos em Triagem</p>
-            <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-              {carregandoColab ? '—' : formatarNumero(resumo.preAdmissao)}
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-muted">Aguardando conclusão do ASO Admissional</p>
+          {carregandoColab ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          ) : (
+            <>
+              <div>
+                <IconBox icon={UserCheck} cor="emerald" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Candidatos em Triagem</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.preAdmissao)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Aguardando conclusão do ASO Admissional</p>
+            </>
+          )}
         </Card>
 
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-          <div>
-            <IconBox icon={CalendarX} cor={resumo.inss > 0 ? 'red' : 'amber'} />
-            <p className="mt-3 text-[12.5px] font-semibold text-body">Afastamentos Médicos</p>
-            <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-              {carregandoAfastamentos ? '—' : formatarNumero(afastamentos.length)}
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-muted tabular-nums">
-            {formatarNumero(resumo.diasPerdidos)} dias · {formatarNumero(resumo.inss)} INSS (&gt; 15d)
-          </p>
+          {carregandoAfastamentos ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </div>
+          ) : (
+            <>
+              <div>
+                <IconBox icon={CalendarX} cor={resumo.inss > 0 ? 'red' : 'amber'} />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Afastamentos Médicos</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(afastamentos.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {formatarDias(resumo.diasPerdidos)} · {formatarNumero(resumo.inss)} INSS (&gt; 15 dias)
+              </p>
+            </>
+          )}
         </Card>
 
         <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-          <div>
-            <IconBox icon={Stethoscope} cor="sky" />
-            <p className="mt-3 text-[12.5px] font-semibold text-body">Equipe Multidisciplinar</p>
-            <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-              {carregandoEquipe ? '—' : formatarNumero(resumo.equipeAtiva)}
-            </p>
-          </div>
-          <p className="mt-2 text-xs text-muted">Medicina, Enfermagem, Fono e Psicologia</p>
+          {carregandoEquipe ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-32" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          ) : (
+            <>
+              <div>
+                <IconBox icon={Stethoscope} cor="sky" />
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Equipe Multidisciplinar</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.equipeAtiva)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Medicina, Enfermagem, Fono e Psicologia</p>
+            </>
+          )}
         </Card>
       </div>
 
@@ -462,12 +506,16 @@ export default function SaudeOcupacional() {
                   }`}
               >
                 <span>{aba.rotulo}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
-                    }`}
-                >
-                  {formatarNumero(aba.contador)}
-                </span>
+                {aba.carregando ? (
+                  <Skeleton className="h-4 w-6 rounded-full" />
+                ) : (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
+                      }`}
+                  >
+                    {formatarNumero(aba.contador)}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -1053,7 +1101,7 @@ export default function SaudeOcupacional() {
                             {formatarDataBr(af.dataInicio)} até {formatarDataBr(af.dataFim)}
                           </td>
                           <td className="px-5 py-3.5 text-sm font-bold text-main tabular-nums">
-                            {formatarNumero(af.totalDias)} dia(s)
+                            {formatarDias(af.totalDias)}
                           </td>
                           <td className="px-5 py-3.5">
                             {restritoLgpd ? (
@@ -1073,7 +1121,7 @@ export default function SaudeOcupacional() {
                             {af.encaminhamentoInss ? (
                               <Badge tom="perigo">
                                 <ShieldAlert className="mr-1 h-3 w-3" />
-                                Encaminhado INSS (&gt; 15d)
+                                Encaminhado INSS (&gt; 15 dias)
                               </Badge>
                             ) : (
                               <Badge tom="sucesso">Não requerido</Badge>
@@ -1290,10 +1338,11 @@ export default function SaudeOcupacional() {
         aberto={modalAfastamentoAberto}
         onFechar={() => setModalAfastamentoAberto(false)}
         onSucesso={(af) => {
+          const diasTexto = formatarDias(af.totalDias)
           setToast(
             af.encaminhamentoInss
-              ? `Afastamento de ${af.nomeColaborador} registrado (${af.totalDias} dias · Encaminhamento INSS).`
-              : `Afastamento de ${af.nomeColaborador} registrado (${af.totalDias} dia(s)).`
+              ? `Afastamento de ${af.nomeColaborador} registrado (${diasTexto} · Encaminhamento INSS).`
+              : `Afastamento de ${af.nomeColaborador} registrado (${diasTexto}).`
           )
           void carregarAfastamentos(visaoMedica)
           void carregarColaboradores()

@@ -29,7 +29,7 @@ import {
   formatarDataHoraBr,
   formatarGrupoAnatomico,
 } from '../../utils/acidentes'
-import { formatarNumero } from '../../utils/dashboard'
+import { formatarDias } from '../../utils/format'
 
 interface DrawerDetalhesAcidenteProps {
   acidente: Acidente | null
@@ -192,7 +192,7 @@ export function DrawerDetalhesAcidente({ acidente, onFechar, onAtualizado }: Dra
                     <p className="mt-0.5 text-sm font-bold text-main">{acidente.nomeColaborador}</p>
                     <p className="mt-0.5 text-xs text-muted tabular-nums">
                       <span className="font-mono">{acidente.matriculaColaborador}</span> ·{' '}
-                      {formatarNumero(acidente.diasCasaNoAcidente)} dias de casa na ocorrência
+                      {formatarDias(acidente.diasCasaNoAcidente)} de casa na ocorrência
                     </p>
                   </div>
                 </div>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  ArrowRight,
   CheckCircle2,
   CheckSquare,
   Clock,
@@ -12,6 +11,7 @@ import {
   Search,
   Sparkles,
   TrendingDown,
+  TrendingUp,
   X,
 } from 'lucide-react'
 import { getErrorMessage, getKaizens, getSetores } from '../services/api'
@@ -32,7 +32,12 @@ import {
   STATUS_KAIZEN_TOM,
 } from '../utils/kaizens'
 import { formatarDataHoraBr } from '../utils/acidentes'
-import { formatarNumero } from '../utils/dashboard'
+import {
+  agregarRebaKaizens,
+  calcularReducaoReba,
+  formatarNumero,
+  pluralizar,
+} from '../utils/format'
 
 export default function Kaizens() {
   const [kaizens, setKaizens] = useState<Kaizen[]>([])
@@ -89,9 +94,8 @@ export default function Kaizens() {
     const emAnaliseOuAprovados = kaizens.filter(
       (k) => k.status === 'PENDING_REVIEW' || k.status === 'APPROVED'
     ).length
-    const comReducao = kaizens.filter((k) => (k.reducaoRiscoErgonomico ?? 0) > 0)
-    const pontosReduzidos = comReducao.reduce((acc, k) => acc + (k.reducaoRiscoErgonomico ?? 0), 0)
-    return { implantados, emAnaliseOuAprovados, pontosReduzidos, qtdComReducao: comReducao.length }
+    const reba = agregarRebaKaizens(kaizens)
+    return { implantados, emAnaliseOuAprovados, reba }
   }, [kaizens])
 
   const filtrados = useMemo(() => {
@@ -230,15 +234,22 @@ export default function Kaizens() {
 
             <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
               <div>
-                <IconBox icon={TrendingDown} cor="emerald" />
+                <IconBox
+                  icon={resumo.reba.pioraLiquida ? TrendingUp : TrendingDown}
+                  cor={resumo.reba.pioraLiquida ? 'red' : 'emerald'}
+                />
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Redução Ergonômica (REBA)</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {resumo.pontosReduzidos > 0 ? `-${formatarNumero(resumo.pontosReduzidos)} pts` : '0 pts'}
+                <p
+                  className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${
+                    resumo.reba.pioraLiquida ? 'text-risk' : 'text-main'
+                  }`}
+                >
+                  {resumo.reba.valorCurto}
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
-                {resumo.qtdComReducao > 0
-                  ? `Em ${formatarNumero(resumo.qtdComReducao)} melhoria(s) avaliada(s)`
+                {resumo.reba.qtdAvaliados > 0
+                  ? `Em ${pluralizar(resumo.reba.qtdAvaliados, 'melhoria avaliada', 'melhorias avaliadas')}`
                   : 'Nenhum ganho REBA aferido'}
               </p>
             </Card>
@@ -332,11 +343,16 @@ export default function Kaizens() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
-          <span className="tabular-nums">
-            Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
-            <strong className="font-semibold text-main">{formatarNumero(kaizens.length)}</strong> Kaizen(s)
-          </span>
-          {temFiltroAtivo && <span className="text-accent">Filtros ativos</span>}
+          {carregando ? (
+            <Skeleton className="h-4 w-48" />
+          ) : (
+            <span className="tabular-nums">
+              Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
+              <strong className="font-semibold text-main">{formatarNumero(kaizens.length)}</strong>{' '}
+              {pluralizar(kaizens.length, 'Kaizen', 'Kaizens', false)}
+            </span>
+          )}
+          {temFiltroAtivo && !carregando && <span className="text-accent">Filtros ativos</span>}
         </div>
       </Card>
 
@@ -437,7 +453,10 @@ export default function Kaizens() {
                 filtrados.map((item) => {
                   const temAntesOuDepois =
                     item.pontuacaoErgonomicaAntes !== null || item.pontuacaoErgonomicaDepois !== null
-                  const temReducao = item.reducaoRiscoErgonomico !== null && item.reducaoRiscoErgonomico > 0
+                  const reba = calcularReducaoReba(
+                    item.pontuacaoErgonomicaAntes,
+                    item.pontuacaoErgonomicaDepois
+                  )
 
                   return (
                     <tr
@@ -462,18 +481,34 @@ export default function Kaizens() {
                       </td>
                       <td className="px-4 py-3.5 tabular-nums">
                         {temAntesOuDepois ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 text-sm font-semibold text-main">
-                              {item.pontuacaoErgonomicaAntes !== null
-                                ? formatarNumero(item.pontuacaoErgonomicaAntes)
-                                : '—'}
-                              <ArrowRight className="h-3.5 w-3.5 text-muted" />
-                              {item.pontuacaoErgonomicaDepois !== null
-                                ? formatarNumero(item.pontuacaoErgonomicaDepois)
-                                : '—'}
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-body">
+                              Antes:{' '}
+                              <strong className="font-mono text-main">
+                                {item.pontuacaoErgonomicaAntes !== null
+                                  ? formatarNumero(item.pontuacaoErgonomicaAntes)
+                                  : '—'}
+                              </strong>{' '}
+                              → Depois:{' '}
+                              <strong
+                                className={`font-mono ${
+                                  reba.piora
+                                    ? 'text-risk'
+                                    : reba.melhora
+                                      ? 'text-success'
+                                      : 'text-main'
+                                }`}
+                              >
+                                {item.pontuacaoErgonomicaDepois !== null
+                                  ? formatarNumero(item.pontuacaoErgonomicaDepois)
+                                  : 'Pendente'}
+                              </strong>
                             </span>
-                            {temReducao && (
-                              <Badge tom="sucesso">-{formatarNumero(item.reducaoRiscoErgonomico)} pts REBA</Badge>
+                            {reba.reducao !== null && (
+                              <Badge tom={reba.piora ? 'perigo' : reba.melhora ? 'sucesso' : 'neutro'}>
+                                ({reba.deltaRotulo}
+                                {reba.piora ? ' · Piora' : ''})
+                              </Badge>
                             )}
                           </div>
                         ) : (
