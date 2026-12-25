@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CheckCircle2,
@@ -17,7 +18,8 @@ import {
 import { getErrorMessage, getKaizens, getSetores } from '../services/api'
 import type { CategoriaKaizen, Kaizen, Setor, StatusKaizen } from '../services/api'
 import { Badge } from '../components/ui/Badge'
-import { Card } from '../components/ui/Card'
+import { Card, SeloFiltroAtivo } from '../components/ui/Card'
+import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
@@ -40,17 +42,38 @@ import {
   pluralizar,
 } from '../utils/format'
 
+const STATUS_KAIZEN_VALIDOS: ReadonlyArray<StatusKaizen> = [
+  'PENDING_REVIEW',
+  'APPROVED',
+  'IMPLEMENTED',
+  'REJECTED',
+]
+
+type FiltroEspecialKaizen = '' | 'PIPELINE' | 'COM_REBA'
+
 export default function Kaizens() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabelaRef = useRef<HTMLDivElement | null>(null)
+
   const [kaizens, setKaizens] = useState<Kaizen[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  // Filtros
+  // Filtros inicializados a partir dos query params da URL
   const [busca, setBusca] = useState('')
   const [setorFiltro, setSetorFiltro] = useState('')
   const [categoriaFiltro, setCategoriaFiltro] = useState<'' | CategoriaKaizen>('')
-  const [statusFiltro, setStatusFiltro] = useState<'' | StatusKaizen>('')
+  const [statusFiltro, setStatusFiltro] = useState<'' | StatusKaizen>(() => {
+    const param = (searchParams.get('status') ?? '').toUpperCase()
+    return STATUS_KAIZEN_VALIDOS.includes(param as StatusKaizen) ? (param as StatusKaizen) : ''
+  })
+  const [filtroEspecial, setFiltroEspecial] = useState<FiltroEspecialKaizen>(() => {
+    const f = (searchParams.get('filtro') ?? '').toUpperCase()
+    if (f === 'PIPELINE') return 'PIPELINE'
+    if (f === 'REBA' || f === 'COM_REBA') return 'COM_REBA'
+    return ''
+  })
 
   // Modais e notificações
   const [modalNovoAberto, setModalNovoAberto] = useState(false)
@@ -104,7 +127,13 @@ export default function Kaizens() {
     return kaizens.filter((k) => {
       if (setorFiltro && k.setorId !== setorFiltro) return false
       if (categoriaFiltro && k.categoria !== categoriaFiltro) return false
-      if (statusFiltro && k.status !== statusFiltro) return false
+      if (filtroEspecial === 'PIPELINE') {
+        if (k.status !== 'PENDING_REVIEW' && k.status !== 'APPROVED') return false
+      } else if (filtroEspecial === 'COM_REBA') {
+        if (k.pontuacaoErgonomicaAntes === null || k.pontuacaoErgonomicaDepois === null) return false
+      } else if (statusFiltro && k.status !== statusFiltro) {
+        return false
+      }
       if (!termo) return true
       return (
         k.titulo.toLowerCase().includes(termo) ||
@@ -113,16 +142,67 @@ export default function Kaizens() {
         k.solucaoImplementada.toLowerCase().includes(termo)
       )
     })
-  }, [kaizens, busca, setorFiltro, categoriaFiltro, statusFiltro])
+  }, [kaizens, busca, setorFiltro, categoriaFiltro, statusFiltro, filtroEspecial])
 
-  const temFiltroAtivo = Boolean(busca.trim() || setorFiltro || categoriaFiltro || statusFiltro)
+  const temFiltroAtivo = Boolean(
+    busca.trim() || setorFiltro || categoriaFiltro || statusFiltro || filtroEspecial
+  )
+
+  const sincronizarUrl = (proximoStatus: '' | StatusKaizen, proximoEspecial: FiltroEspecialKaizen) => {
+    const params = new URLSearchParams()
+    if (proximoStatus) params.set('status', proximoStatus)
+    if (proximoEspecial) params.set('filtro', proximoEspecial)
+    setSearchParams(params, { replace: true })
+  }
 
   const limparFiltros = () => {
     setBusca('')
     setSetorFiltro('')
     setCategoriaFiltro('')
     setStatusFiltro('')
+    setFiltroEspecial('')
+    setSearchParams({}, { replace: true })
   }
+
+  const selecionarCardTodos = () => {
+    setStatusFiltro('')
+    setFiltroEspecial('')
+    sincronizarUrl('', '')
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const selecionarCardStatus = (alvo: StatusKaizen) => {
+    const jaAtivo = statusFiltro === alvo && !filtroEspecial
+    const proximo = jaAtivo ? '' : alvo
+    setFiltroEspecial('')
+    setStatusFiltro(proximo)
+    sincronizarUrl(proximo, '')
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const selecionarCardEspecial = (alvo: Exclude<FiltroEspecialKaizen, ''>) => {
+    const jaAtivo = filtroEspecial === alvo
+    const proximo: FiltroEspecialKaizen = jaAtivo ? '' : alvo
+    setStatusFiltro('')
+    setFiltroEspecial(proximo)
+    sincronizarUrl('', proximo)
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const cardTodosAtivo = !statusFiltro && !filtroEspecial
+  const cardImplantadosAtivo = statusFiltro === 'IMPLEMENTED' && !filtroEspecial
+  const cardPipelineAtivo = filtroEspecial === 'PIPELINE'
+  const cardRebaAtivo = filtroEspecial === 'COM_REBA'
+
+  const rotuloFiltroCard = cardImplantadosAtivo
+    ? 'Status: Implantado'
+    : cardPipelineAtivo
+      ? 'Status: Em Análise / Aprovados'
+      : cardRebaAtivo
+        ? 'Com avaliação REBA'
+        : statusFiltro
+          ? `Status: ${STATUS_KAIZEN_LABEL[statusFiltro]}`
+          : null
 
   const aoCriarSucesso = (criado: Kaizen) => {
     setToast(`Kaizen "${criado.titulo}" cadastrado com sucesso.`)
@@ -202,20 +282,37 @@ export default function Kaizens() {
           ))
         ) : (
           <>
-            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              destaque
+              ativo={cardTodosAtivo}
+              onClick={selecionarCardTodos}
+              ariaLabel="Mostrar todos os Kaizens registrados"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={Lightbulb} cor="sky" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Lightbulb} cor="sky" />
+                  {cardTodosAtivo && <SeloFiltroAtivo destaque rotulo="Todos" />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Kaizens Registrados</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
                   {formatarNumero(kaizens.length)}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-[var(--featured-label)]">Iniciativas de melhoria contínua</p>
+              <p className="mt-2 text-xs text-[var(--featured-label)]">Clique para exibir todos</p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardImplantadosAtivo}
+              onClick={() => selecionarCardStatus('IMPLEMENTED')}
+              ariaLabel="Filtrar Kaizens implantados"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={Sparkles} cor="emerald" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Sparkles} cor="emerald" />
+                  {cardImplantadosAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Kaizens Implantados</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.implantados)}
@@ -224,9 +321,17 @@ export default function Kaizens() {
               <p className="mt-2 text-xs text-muted">Melhorias ativas na operação</p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardPipelineAtivo}
+              onClick={() => selecionarCardEspecial('PIPELINE')}
+              ariaLabel="Filtrar Kaizens em análise ou aprovados"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={Clock} cor="amber" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Clock} cor="amber" />
+                  {cardPipelineAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Em Análise / Aprovados</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.emAnaliseOuAprovados)}
@@ -235,12 +340,20 @@ export default function Kaizens() {
               <p className="mt-2 text-xs text-muted">Pipeline de avaliação e execução</p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardRebaAtivo}
+              onClick={() => selecionarCardEspecial('COM_REBA')}
+              ariaLabel="Filtrar Kaizens com avaliação ergonômica REBA"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox
-                  icon={resumo.reba.pioraLiquida ? TrendingUp : TrendingDown}
-                  cor={resumo.reba.pioraLiquida ? 'red' : 'emerald'}
-                />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox
+                    icon={resumo.reba.pioraLiquida ? TrendingUp : TrendingDown}
+                    cor={resumo.reba.pioraLiquida ? 'red' : 'emerald'}
+                  />
+                  {cardRebaAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Redução Ergonômica (REBA)</p>
                 <p
                   className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${
@@ -320,7 +433,12 @@ export default function Kaizens() {
           <div className="lg:col-span-2">
             <select
               value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value as '' | StatusKaizen)}
+              onChange={(e) => {
+                const novoStatus = e.target.value as '' | StatusKaizen
+                setFiltroEspecial('')
+                setStatusFiltro(novoStatus)
+                sincronizarUrl(novoStatus, '')
+              }}
               aria-label="Filtrar por status"
               className={inputCls}
             >
@@ -355,7 +473,19 @@ export default function Kaizens() {
               {pluralizar(kaizens.length, 'Kaizen', 'Kaizens', false)}
             </span>
           )}
-          {temFiltroAtivo && !carregando && <span className="text-accent">Filtros ativos</span>}
+          {temFiltroAtivo && !carregando && (
+            <div className="flex flex-wrap items-center gap-2">
+              {rotuloFiltroCard && <Badge tom="info">{rotuloFiltroCard}</Badge>}
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+              >
+                <X className="h-3 w-3" />
+                Limpar filtro
+              </button>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -378,7 +508,8 @@ export default function Kaizens() {
       )}
 
       {/* Tabela de Kaizens */}
-      <Card className="min-w-0 overflow-hidden p-0">
+      <div ref={tabelaRef} className="min-w-0 scroll-mt-4">
+        <Card className="min-w-0 overflow-hidden p-0">
         <TabelaResponsiva>
           <table className="w-full min-w-[880px] border-collapse text-left">
             <thead>
@@ -552,8 +683,9 @@ export default function Kaizens() {
                 })}
             </tbody>
           </table>
-        </TabelaResponsiva>
-      </Card>
+          </TabelaResponsiva>
+        </Card>
+      </div>
 
       {/* Modais e Gaveta */}
       <ModalNovoKaizen

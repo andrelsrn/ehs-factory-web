@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
@@ -6,18 +7,20 @@ import {
   Boxes,
   CalendarClock,
   CheckCircle2,
+  ClockAlert,
   FileSignature,
   HardHat,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
+  ShieldAlert,
   X,
 } from 'lucide-react'
 import { getEntregasEpiVencendo, getEpis, getErrorMessage } from '../services/api'
 import type { EntregaEpi, Epi } from '../services/api'
 import { Badge } from '../components/ui/Badge'
-import { Card, CardHeader } from '../components/ui/Card'
+import { Card, CardHeader, SeloFiltroAtivo } from '../components/ui/Card'
+import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
@@ -34,9 +37,15 @@ import {
 import { formatarDataBr } from '../utils/colaboradores'
 import { formatarDias, formatarNumero, formatarUnidades, pluralizar } from '../utils/format'
 
-type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_ALERTA' | 'ESTOQUE_BAIXO'
+type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_VENCIDO' | 'CA_ALERTA' | 'ESTOQUE_BAIXO'
+type FiltroAlertasEntrega = 'TODAS' | 'VENCENDO' | 'ATRASADAS'
+type FocoSecaoEpi = 'CATALOGO' | 'ALERTAS'
 
 export default function Epis() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const alertasRef = useRef<HTMLDivElement | null>(null)
+  const catalogoRef = useRef<HTMLDivElement | null>(null)
+
   const [epis, setEpis] = useState<Epi[]>([])
   const [carregandoEpis, setCarregandoEpis] = useState(true)
   const [erroEpis, setErroEpis] = useState<string | null>(null)
@@ -46,9 +55,26 @@ export default function Epis() {
   const [carregandoVencendo, setCarregandoVencendo] = useState(true)
   const [erroVencendo, setErroVencendo] = useState<string | null>(null)
 
+  // Foco e filtros sincronizados com query params (?filtro=vencendo | atrasados | ca_vencido | estoque_baixo)
+  const [focoSecao, setFocoSecao] = useState<FocoSecaoEpi>(() => {
+    const f = (searchParams.get('filtro') ?? '').toLowerCase()
+    return f === 'vencendo' || f === 'atrasados' ? 'ALERTAS' : 'CATALOGO'
+  })
+  const [filtroAlertas, setFiltroAlertas] = useState<FiltroAlertasEntrega>(() => {
+    const f = (searchParams.get('filtro') ?? '').toLowerCase()
+    if (f === 'vencendo') return 'VENCENDO'
+    if (f === 'atrasados') return 'ATRASADAS'
+    return 'TODAS'
+  })
+
   // Busca e filtro do catálogo
   const [busca, setBusca] = useState('')
-  const [filtro, setFiltro] = useState<FiltroCatalogo>('TODOS')
+  const [filtro, setFiltro] = useState<FiltroCatalogo>(() => {
+    const f = (searchParams.get('filtro') ?? '').toLowerCase()
+    if (f === 'ca_vencido') return 'CA_VENCIDO'
+    if (f === 'estoque_baixo') return 'ESTOQUE_BAIXO'
+    return 'TODOS'
+  })
 
   // Modais e notificações
   const [modalNovoAberto, setModalNovoAberto] = useState(false)
@@ -97,9 +123,10 @@ export default function Epis() {
   const resumo = useMemo(() => {
     const totalUnidades = epis.reduce((acc, item) => acc + item.quantidadeEstoque, 0)
     const semEstoque = epis.filter((item) => item.quantidadeEstoque <= 0).length
+    const estoqueBaixo = epis.filter((item) => item.quantidadeEstoque <= 10).length
     const casEmAlerta = epis.filter((item) => avaliarValidadeCa(item).vencidoOuProximo).length
     const casVencidos = epis.filter((item) => isCaVencido(item)).length
-    return { totalUnidades, semEstoque, casEmAlerta, casVencidos }
+    return { totalUnidades, semEstoque, estoqueBaixo, casEmAlerta, casVencidos }
   }, [epis])
 
   const entregasOrdenadas = useMemo(
@@ -107,20 +134,32 @@ export default function Epis() {
     [entregasVencendo]
   )
 
-  const qtdEntregasCriticas = useMemo(
-    () =>
-      entregasOrdenadas.filter((e) => {
-        const d = diasAteData(e.dataPrevistaTroca)
-        return d !== null && d <= 0
-      }).length,
-    [entregasOrdenadas]
-  )
+  const resumoAlertas = useMemo(() => {
+    let atrasadas = 0
+    let vencendo = 0
+    for (const e of entregasOrdenadas) {
+      const d = diasAteData(e.dataPrevistaTroca)
+      if (d !== null && d < 0) atrasadas += 1
+      else vencendo += 1
+    }
+    return { atrasadas, vencendo }
+  }, [entregasOrdenadas])
+
+  const entregasFiltradas = useMemo(() => {
+    if (filtroAlertas === 'TODAS') return entregasOrdenadas
+    return entregasOrdenadas.filter((e) => {
+      const d = diasAteData(e.dataPrevistaTroca)
+      const isAtrasada = d !== null && d < 0
+      return filtroAlertas === 'ATRASADAS' ? isAtrasada : !isAtrasada
+    })
+  }, [entregasOrdenadas, filtroAlertas])
 
   const episFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
     return epis.filter((epi) => {
       const statusCa = avaliarValidadeCa(epi)
       if (filtro === 'CA_VALIDO' && statusCa.vencidoOuProximo) return false
+      if (filtro === 'CA_VENCIDO' && !isCaVencido(epi)) return false
       if (filtro === 'CA_ALERTA' && !statusCa.vencidoOuProximo) return false
       if (filtro === 'ESTOQUE_BAIXO' && epi.quantidadeEstoque > 10) return false
 
@@ -131,9 +170,46 @@ export default function Epis() {
 
   const temFiltroAtivo = Boolean(busca.trim() || filtro !== 'TODOS')
 
+  const atualizarParametroFiltro = (valor: string) => {
+    const params = new URLSearchParams()
+    if (valor) params.set('filtro', valor)
+    setSearchParams(params, { replace: true })
+  }
+
+  const selecionarCardCatalogo = (alvo: FiltroCatalogo, slugUrl: string) => {
+    const jaAtivo = focoSecao === 'CATALOGO' && filtro === alvo && alvo !== 'TODOS'
+    const proximo: FiltroCatalogo = jaAtivo ? 'TODOS' : alvo
+    setFocoSecao('CATALOGO')
+    setFiltroAlertas('TODAS')
+    setFiltro(proximo)
+    atualizarParametroFiltro(proximo === 'TODOS' ? '' : slugUrl)
+    rolarParaSecao(catalogoRef.current)
+  }
+
+  const selecionarCardAlerta = (alvo: Exclude<FiltroAlertasEntrega, 'TODAS'>, slugUrl: string) => {
+    const jaAtivo = focoSecao === 'ALERTAS' && filtroAlertas === alvo
+    if (jaAtivo) {
+      setFiltroAlertas('TODAS')
+      setFocoSecao('CATALOGO')
+      atualizarParametroFiltro('')
+    } else {
+      setFocoSecao('ALERTAS')
+      setFiltroAlertas(alvo)
+      atualizarParametroFiltro(slugUrl)
+    }
+    rolarParaSecao(alertasRef.current)
+  }
+
+  const limparFiltroAlertas = () => {
+    setFiltroAlertas('TODAS')
+    setFocoSecao('CATALOGO')
+    atualizarParametroFiltro('')
+  }
+
   const limparFiltros = () => {
     setBusca('')
     setFiltro('TODOS')
+    if (focoSecao === 'CATALOGO') atualizarParametroFiltro('')
   }
 
   const abrirModalEntrega = (epiId = '') => {
@@ -208,10 +284,10 @@ export default function Epis() {
         </div>
       </div>
 
-      {/* Resumo rápido */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {/* Resumo rápido — Cards interativos (Catálogo + Alertas de Entregas) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {carregandoEpis ? (
-          Array.from({ length: 4 }, (_, i) => (
+          Array.from({ length: 5 }, (_, i) => (
             <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
               <Skeleton className="h-9 w-9 rounded-xl" />
               <Skeleton className="h-3 w-28" />
@@ -221,46 +297,80 @@ export default function Epis() {
           ))
         ) : (
           <>
-            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              destaque
+              ativo={focoSecao === 'CATALOGO' && filtro === 'TODOS'}
+              onClick={() => selecionarCardCatalogo('TODOS', '')}
+              ariaLabel="Mostrar todos os EPIs do catálogo"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={HardHat} cor="sky" />
-                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">EPIs no Catálogo</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={HardHat} cor="sky" />
+                  {focoSecao === 'CATALOGO' && filtro === 'TODOS' && (
+                    <SeloFiltroAtivo destaque rotulo="Catálogo" />
+                  )}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Total no Catálogo</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
                   {formatarNumero(epis.length)}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-[var(--featured-label)]">Equipamentos homologados</p>
+              <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
+                {`${formatarUnidades(resumo.totalUnidades)} em estoque`}
+              </p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={focoSecao === 'CATALOGO' && filtro === 'CA_VENCIDO'}
+              onClick={() => selecionarCardCatalogo('CA_VENCIDO', 'ca_vencido')}
+              ariaLabel="Filtrar EPIs com CA vencido no catálogo"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={Boxes} cor="emerald" />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Unidades em Estoque</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ShieldAlert} cor={resumo.casVencidos > 0 ? 'red' : 'emerald'} />
+                  {focoSecao === 'CATALOGO' && filtro === 'CA_VENCIDO' && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">CA Vencido</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumo.totalUnidades)}
+                  {formatarNumero(resumo.casVencidos)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {pluralizar(resumo.casEmAlerta, 'CA em atenção (30 dias)', 'CAs em atenção (30 dias)')}
+              </p>
+            </Card>
+
+            <Card
+              ativo={focoSecao === 'CATALOGO' && filtro === 'ESTOQUE_BAIXO'}
+              onClick={() => selecionarCardCatalogo('ESTOQUE_BAIXO', 'estoque_baixo')}
+              ariaLabel="Filtrar EPIs com estoque baixo no catálogo"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Boxes} cor={resumo.semEstoque > 0 ? 'red' : 'amber'} />
+                  {focoSecao === 'CATALOGO' && filtro === 'ESTOQUE_BAIXO' && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Estoque Baixo</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.estoqueBaixo)}
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
                 {resumo.semEstoque > 0
                   ? pluralizar(resumo.semEstoque, 'item sem estoque', 'itens sem estoque')
-                  : 'Estoque ativo'}
+                  : 'Limite ≤ 10 un. no catálogo'}
               </p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-              <div>
-                <IconBox icon={ShieldCheck} cor={resumo.casVencidos > 0 ? 'red' : 'amber'} />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Atenção de CA (30 dias)</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumo.casEmAlerta)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-muted tabular-nums">
-                {pluralizar(resumo.casVencidos, 'CA vencido', 'CAs vencidos')}
-              </p>
-            </Card>
-
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={focoSecao === 'ALERTAS' && filtroAlertas === 'VENCENDO'}
+              onClick={() => selecionarCardAlerta('VENCENDO', 'vencendo')}
+              ariaLabel="Filtrar entregas de EPI vencendo nos próximos dias"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               {carregandoVencendo ? (
                 <div className="flex flex-col gap-3">
                   <Skeleton className="h-9 w-9 rounded-xl" />
@@ -271,15 +381,48 @@ export default function Epis() {
               ) : (
                 <>
                   <div>
-                    <IconBox icon={CalendarClock} cor="amber" />
+                    <div className="flex items-start justify-between gap-2">
+                      <IconBox icon={CalendarClock} cor="amber" />
+                      {focoSecao === 'ALERTAS' && filtroAlertas === 'VENCENDO' && <SeloFiltroAtivo />}
+                    </div>
                     <p className="mt-3 text-[12.5px] font-semibold text-body">
-                      {`Trocas Preventivas (${formatarDias(diasAlerta)})`}
+                      {`Vencendo (${formatarDias(diasAlerta)})`}
                     </p>
                     <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                      {formatarNumero(entregasVencendo.length)}
+                      {formatarNumero(resumoAlertas.vencendo)}
                     </p>
                   </div>
-                  <p className="mt-2 text-xs text-muted">Entregas próximas do vencimento</p>
+                  <p className="mt-2 text-xs text-muted">Trocas preventivas no prazo</p>
+                </>
+              )}
+            </Card>
+
+            <Card
+              ativo={focoSecao === 'ALERTAS' && filtroAlertas === 'ATRASADAS'}
+              onClick={() => selecionarCardAlerta('ATRASADAS', 'atrasados')}
+              ariaLabel="Filtrar entregas de EPI atrasadas"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              {carregandoVencendo ? (
+                <div className="flex flex-col gap-3">
+                  <Skeleton className="h-9 w-9 rounded-xl" />
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-3 w-36" />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <IconBox icon={ClockAlert} cor={resumoAlertas.atrasadas > 0 ? 'red' : 'emerald'} />
+                      {focoSecao === 'ALERTAS' && filtroAlertas === 'ATRASADAS' && <SeloFiltroAtivo />}
+                    </div>
+                    <p className="mt-3 text-[12.5px] font-semibold text-body">Entregas Atrasadas</p>
+                    <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                      {formatarNumero(resumoAlertas.atrasadas)}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted">Substituição NR-06 vencida</p>
                 </>
               )}
             </Card>
@@ -288,54 +431,66 @@ export default function Epis() {
       </div>
 
       {/* Alertas de Troca Preventiva NR-06 em destaque no topo (/entregas-epi/vencendo) */}
-      <Card
-        className={`min-w-0 p-[22px] ${
-          !carregandoVencendo && qtdEntregasCriticas > 0
-            ? 'border-risk/40'
-            : !carregandoVencendo && entregasOrdenadas.length > 0
-              ? 'border-warn/40'
-              : ''
-        }`}
-      >
-        <CardHeader
-          titulo="Alertas de Troca Preventiva e Vencimentos (NR-06)"
-          subtitulo="Entregas atrasadas ou cuja vida útil vence nos próximos dias — priorizadas antes do catálogo"
-          extra={
-            <div className="flex flex-wrap items-center gap-2">
-              {carregandoVencendo ? (
-                <Skeleton className="h-5 w-24 rounded-full" />
-              ) : entregasOrdenadas.length > 0 ? (
-                <>
-                  {qtdEntregasCriticas > 0 && (
-                    <Badge tom="perigo">
-                      {pluralizar(qtdEntregasCriticas, 'atrasada / hoje', 'atrasadas / hoje')}
-                    </Badge>
-                  )}
-                  <Badge tom={qtdEntregasCriticas > 0 ? 'alerta' : 'info'}>
-                    {pluralizar(entregasOrdenadas.length, 'entrega no radar', 'entregas no radar')}
-                  </Badge>
-                </>
-              ) : (
-                <Badge tom="sucesso">Em dia</Badge>
-              )}
-
-              <div className="inline-flex rounded-full border border-line bg-subcard p-1 text-xs font-semibold">
-                {([15, 30] as const).map((janela) => (
+      <div ref={alertasRef} className="min-w-0 scroll-mt-4">
+        <Card
+          className={`min-w-0 p-[22px] ${
+            !carregandoVencendo && resumoAlertas.atrasadas > 0
+              ? 'border-risk/40'
+              : !carregandoVencendo && entregasOrdenadas.length > 0
+                ? 'border-warn/40'
+                : ''
+          }`}
+        >
+          <CardHeader
+            titulo="Alertas de Troca Preventiva e Vencimentos (NR-06)"
+            subtitulo="Entregas atrasadas ou cuja vida útil vence nos próximos dias — priorizadas antes do catálogo"
+            extra={
+              <div className="flex flex-wrap items-center gap-2">
+                {filtroAlertas !== 'TODAS' && !carregandoVencendo && (
                   <button
-                    key={janela}
                     type="button"
-                    onClick={() => setDiasAlerta(janela)}
-                    className={`rounded-full px-3 py-1 transition-colors tabular-nums ${
-                      diasAlerta === janela ? 'bg-card text-main shadow-sm' : 'text-muted hover:text-main'
-                    }`}
+                    onClick={limparFiltroAlertas}
+                    className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
                   >
-                    {formatarDias(janela)}
+                    <X className="h-3 w-3" />
+                    Limpar filtro
                   </button>
-                ))}
+                )}
+
+                {carregandoVencendo ? (
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                ) : entregasOrdenadas.length > 0 ? (
+                  <>
+                    {resumoAlertas.atrasadas > 0 && (
+                      <Badge tom="perigo">
+                        {pluralizar(resumoAlertas.atrasadas, 'atrasada', 'atrasadas')}
+                      </Badge>
+                    )}
+                    <Badge tom={resumoAlertas.atrasadas > 0 ? 'alerta' : 'info'}>
+                      {pluralizar(entregasFiltradas.length, 'entrega exibida', 'entregas exibidas')}
+                    </Badge>
+                  </>
+                ) : (
+                  <Badge tom="sucesso">Em dia</Badge>
+                )}
+
+                <div className="inline-flex rounded-full border border-line bg-subcard p-1 text-xs font-semibold">
+                  {([15, 30] as const).map((janela) => (
+                    <button
+                      key={janela}
+                      type="button"
+                      onClick={() => setDiasAlerta(janela)}
+                      className={`rounded-full px-3 py-1 transition-colors tabular-nums ${
+                        diasAlerta === janela ? 'bg-card text-main shadow-sm' : 'text-muted hover:text-main'
+                      }`}
+                    >
+                      {formatarDias(janela)}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          }
-        />
+            }
+          />
 
         {erroVencendo && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-risk/25 bg-risk-bg p-4 text-sm font-semibold text-risk">
@@ -358,16 +513,27 @@ export default function Epis() {
           </div>
         )}
 
-        {!carregandoVencendo && !erroVencendo && entregasOrdenadas.length === 0 && (
+        {!carregandoVencendo && !erroVencendo && entregasFiltradas.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2 py-6 text-muted">
             <AlertTriangle className="h-7 w-7 opacity-45" />
             <p className="text-sm font-medium">
-              {`Nenhuma troca preventiva pendente nos próximos ${formatarDias(diasAlerta)}`}
+              {filtroAlertas === 'ATRASADAS'
+                ? 'Nenhuma entrega atrasada no momento'
+                : `Nenhuma troca preventiva pendente nos próximos ${formatarDias(diasAlerta)}`}
             </p>
+            {filtroAlertas !== 'TODAS' && entregasOrdenadas.length > 0 && (
+              <button
+                type="button"
+                onClick={limparFiltroAlertas}
+                className="mt-1 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+              >
+                Exibir todos os alertas
+              </button>
+            )}
           </div>
         )}
 
-        {!carregandoVencendo && !erroVencendo && entregasOrdenadas.length > 0 && (
+        {!carregandoVencendo && !erroVencendo && entregasFiltradas.length > 0 && (
           <TabelaResponsiva>
             <table className="w-full min-w-[740px] border-collapse text-left">
               <thead>
@@ -393,7 +559,7 @@ export default function Epis() {
                 </tr>
               </thead>
               <tbody>
-                {entregasOrdenadas.map((entrega) => {
+                {entregasFiltradas.map((entrega) => {
                   const prazo = avaliarPrazoTroca(entrega.dataPrevistaTroca)
                   const epiRef = epis.find((item) => item.id === entrega.epiId)
                   const caEpiVencido = epiRef ? isCaVencido(epiRef) : false
@@ -454,9 +620,11 @@ export default function Epis() {
             </table>
           </TabelaResponsiva>
         )}
-      </Card>
+        </Card>
+      </div>
 
       {/* Barra de Busca e Filtros do Catálogo */}
+      <div ref={catalogoRef} className="flex min-w-0 scroll-mt-4 flex-col gap-5">
       <Card className="min-w-0 p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="relative md:col-span-6">
@@ -484,12 +652,20 @@ export default function Epis() {
           <div className="md:col-span-4">
             <select
               value={filtro}
-              onChange={(e) => setFiltro(e.target.value as FiltroCatalogo)}
+              onChange={(e) => {
+                const novo = e.target.value as FiltroCatalogo
+                setFocoSecao('CATALOGO')
+                setFiltro(novo)
+                atualizarParametroFiltro(
+                  novo === 'CA_VENCIDO' ? 'ca_vencido' : novo === 'ESTOQUE_BAIXO' ? 'estoque_baixo' : ''
+                )
+              }}
               aria-label="Filtrar catálogo de EPIs"
               className={inputCls}
             >
               <option value="TODOS">Todos os EPIs</option>
               <option value="CA_VALIDO">Somente CA válido</option>
+              <option value="CA_VENCIDO">Somente CA vencido</option>
               <option value="CA_ALERTA">CA vencido ou vencendo em 30 dias</option>
               <option value="ESTOQUE_BAIXO">Estoque baixo (≤ 10 un.)</option>
             </select>
@@ -517,7 +693,16 @@ export default function Epis() {
               {pluralizar(epis.length, 'equipamento', 'equipamentos', false)}
             </span>
           )}
-          {temFiltroAtivo && <span className="text-accent">Filtro ativo no catálogo</span>}
+          {temFiltroAtivo && !carregandoEpis && (
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+            >
+              <X className="h-3 w-3" />
+              Limpar filtro
+            </button>
+          )}
         </div>
       </Card>
 
@@ -685,6 +870,7 @@ export default function Epis() {
           </table>
         </TabelaResponsiva>
       </Card>
+      </div>
 
       {/* Modais */}
       <ModalNovoEpi

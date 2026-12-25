@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
@@ -15,7 +16,8 @@ import {
 import { getAcidentes, getErrorMessage, getSetores } from '../services/api'
 import type { Acidente, GravidadeAcidente, Setor, TipoAcidente } from '../services/api'
 import { Badge } from '../components/ui/Badge'
-import { Card } from '../components/ui/Card'
+import { Card, SeloFiltroAtivo } from '../components/ui/Card'
+import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
@@ -32,16 +34,32 @@ import {
 } from '../utils/acidentes'
 import { formatarNumero, pluralizar } from '../utils/format'
 
+const TIPOS_ACIDENTE_VALIDOS: ReadonlyArray<TipoAcidente> = ['TYPICAL', 'COMMUTE', 'NEAR_MISS']
+const GRAVIDADES_VALIDAS: ReadonlyArray<GravidadeAcidente> = ['WITHOUT_LEAVE', 'WITH_LEAVE', 'FATAL']
+
 export default function Acidentes() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabelaRef = useRef<HTMLDivElement | null>(null)
+
   const [acidentes, setAcidentes] = useState<Acidente[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  // Filtros
+  // Filtros inicializados a partir da URL (?tipo=WITH_LEAVE | ACIDENTES | NEAR_MISS | ... e ?gravidade=...)
   const [busca, setBusca] = useState('')
-  const [tipoFiltro, setTipoFiltro] = useState<'' | TipoAcidente>('')
-  const [gravidadeFiltro, setGravidadeFiltro] = useState<'' | GravidadeAcidente>('')
+  const [somenteAcidentes, setSomenteAcidentes] = useState<boolean>(() => {
+    const t = (searchParams.get('tipo') ?? '').toUpperCase()
+    return t === 'ACIDENTES'
+  })
+  const [tipoFiltro, setTipoFiltro] = useState<'' | TipoAcidente>(() => {
+    const t = (searchParams.get('tipo') ?? '').toUpperCase()
+    return TIPOS_ACIDENTE_VALIDOS.includes(t as TipoAcidente) ? (t as TipoAcidente) : ''
+  })
+  const [gravidadeFiltro, setGravidadeFiltro] = useState<'' | GravidadeAcidente>(() => {
+    const g = (searchParams.get('gravidade') ?? searchParams.get('tipo') ?? '').toUpperCase()
+    return GRAVIDADES_VALIDAS.includes(g as GravidadeAcidente) ? (g as GravidadeAcidente) : ''
+  })
   const [setorFiltro, setSetorFiltro] = useState('')
 
   // Modais e notificações
@@ -83,16 +101,17 @@ export default function Acidentes() {
   }, [toast])
 
   const resumo = useMemo(() => {
-    const graves = acidentes.filter((a) => a.gravidade === 'WITH_LEAVE' || a.gravidade === 'FATAL').length
+    const acidentesReais = acidentes.filter((a) => a.tipoAcidente !== 'NEAR_MISS').length
     const quaseAcidentes = acidentes.filter((a) => a.tipoAcidente === 'NEAR_MISS').length
-    const abertos = acidentes.filter((a) => a.status !== 'CLOSED').length
+    const comAfastamento = acidentes.filter((a) => a.gravidade === 'WITH_LEAVE').length
     const comCat = acidentes.filter((a) => Boolean(a.numeroCat)).length
-    return { graves, quaseAcidentes, abertos, comCat }
+    return { acidentesReais, quaseAcidentes, comAfastamento, comCat }
   }, [acidentes])
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
     return acidentes.filter((a) => {
+      if (somenteAcidentes && a.tipoAcidente === 'NEAR_MISS') return false
       if (tipoFiltro && a.tipoAcidente !== tipoFiltro) return false
       if (gravidadeFiltro && a.gravidade !== gravidadeFiltro) return false
       if (setorFiltro && a.setorOcorrenciaId !== setorFiltro) return false
@@ -105,16 +124,86 @@ export default function Acidentes() {
         a.numeroProtocolo.toLowerCase().includes(termo)
       )
     })
-  }, [acidentes, busca, tipoFiltro, gravidadeFiltro, setorFiltro])
+  }, [acidentes, busca, somenteAcidentes, tipoFiltro, gravidadeFiltro, setorFiltro])
 
-  const temFiltroAtivo = Boolean(busca.trim() || tipoFiltro || gravidadeFiltro || setorFiltro)
+  const temFiltroAtivo = Boolean(
+    busca.trim() || somenteAcidentes || tipoFiltro || gravidadeFiltro || setorFiltro
+  )
+
+  const sincronizarUrl = (
+    acidentesFlag: boolean,
+    proximoTipo: '' | TipoAcidente,
+    proximaGravidade: '' | GravidadeAcidente
+  ) => {
+    const params = new URLSearchParams()
+    if (acidentesFlag) params.set('tipo', 'ACIDENTES')
+    else if (proximoTipo) params.set('tipo', proximoTipo)
+    if (proximaGravidade) {
+      if (!acidentesFlag && !proximoTipo && proximaGravidade === 'WITH_LEAVE') {
+        params.set('tipo', 'WITH_LEAVE')
+      } else {
+        params.set('gravidade', proximaGravidade)
+      }
+    }
+    setSearchParams(params, { replace: true })
+  }
 
   const limparFiltros = () => {
     setBusca('')
+    setSomenteAcidentes(false)
     setTipoFiltro('')
     setGravidadeFiltro('')
     setSetorFiltro('')
+    setSearchParams({}, { replace: true })
   }
+
+  const cardTodosAtivo = !somenteAcidentes && !tipoFiltro && !gravidadeFiltro
+  const cardAcidentesAtivo = somenteAcidentes && !tipoFiltro && !gravidadeFiltro
+  const cardQuaseAcidentesAtivo = !somenteAcidentes && tipoFiltro === 'NEAR_MISS' && !gravidadeFiltro
+  const cardComAfastamentoAtivo = !somenteAcidentes && !tipoFiltro && gravidadeFiltro === 'WITH_LEAVE'
+
+  const selecionarCardTodos = () => {
+    setSomenteAcidentes(false)
+    setTipoFiltro('')
+    setGravidadeFiltro('')
+    sincronizarUrl(false, '', '')
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const selecionarCardAcidentes = () => {
+    const proximo = !cardAcidentesAtivo
+    setSomenteAcidentes(proximo)
+    setTipoFiltro('')
+    setGravidadeFiltro('')
+    sincronizarUrl(proximo, '', '')
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const selecionarCardQuaseAcidentes = () => {
+    const proximo: '' | TipoAcidente = cardQuaseAcidentesAtivo ? '' : 'NEAR_MISS'
+    setSomenteAcidentes(false)
+    setTipoFiltro(proximo)
+    setGravidadeFiltro('')
+    sincronizarUrl(false, proximo, '')
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const selecionarCardComAfastamento = () => {
+    const proximo: '' | GravidadeAcidente = cardComAfastamentoAtivo ? '' : 'WITH_LEAVE'
+    setSomenteAcidentes(false)
+    setTipoFiltro('')
+    setGravidadeFiltro(proximo)
+    sincronizarUrl(false, '', proximo)
+    rolarParaSecao(tabelaRef.current)
+  }
+
+  const rotuloFiltroCard = cardAcidentesAtivo
+    ? 'Tipo: Acidentes (Típicos e Trajeto)'
+    : cardQuaseAcidentesAtivo
+      ? 'Tipo: Quase-Acidentes'
+      : cardComAfastamentoAtivo
+        ? 'Gravidade: Com Afastamento'
+        : null
 
   const aoRegistrarSucesso = (criado: Acidente) => {
     setToast(`Ocorrência ${criado.numeroProtocolo} registrada com sucesso.`)
@@ -187,11 +276,20 @@ export default function Acidentes() {
           ))
         ) : (
           <>
-            <Card destaque className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              destaque
+              ativo={cardTodosAtivo}
+              onClick={selecionarCardTodos}
+              ariaLabel="Exibir todas as ocorrências registradas"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={ClipboardList} cor="sky" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ClipboardList} cor="sky" />
+                  {cardTodosAtivo && <SeloFiltroAtivo destaque rotulo="Todos" />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
-                  Ocorrências Registradas
+                  Total de Ocorrências
                 </p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
                   {formatarNumero(acidentes.length)}
@@ -202,20 +300,36 @@ export default function Acidentes() {
               </p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardAcidentesAtivo}
+              onClick={selecionarCardAcidentes}
+              ariaLabel="Filtrar acidentes típicos e de trajeto"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={ShieldAlert} cor="red" />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Com Afastamento / Fatais</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={AlertTriangle} cor="amber" />
+                  {cardAcidentesAtivo && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Acidentes</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumo.graves)}
+                  {formatarNumero(resumo.acidentesReais)}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-muted">Ocorrências críticas no histórico</p>
+              <p className="mt-2 text-xs text-muted">Típicos e de trajeto (exclui quase-acidentes)</p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardQuaseAcidentesAtivo}
+              onClick={selecionarCardQuaseAcidentes}
+              ariaLabel="Filtrar quase-acidentes"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={ShieldCheck} cor="emerald" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ShieldCheck} cor="emerald" />
+                  {cardQuaseAcidentesAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Quase-Acidentes</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.quaseAcidentes)}
@@ -224,15 +338,23 @@ export default function Acidentes() {
               <p className="mt-2 text-xs text-muted">Alertas preventivos reportados</p>
             </Card>
 
-            <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+            <Card
+              ativo={cardComAfastamentoAtivo}
+              onClick={selecionarCardComAfastamento}
+              ariaLabel="Filtrar ocorrências com afastamento"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
               <div>
-                <IconBox icon={AlertTriangle} cor="amber" />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Investigação / Plano Aberto</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ShieldAlert} cor="red" />
+                  {cardComAfastamentoAtivo && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Com Afastamento</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumo.abertos)}
+                  {formatarNumero(resumo.comAfastamento)}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-muted">Pendentes de encerramento</p>
+              <p className="mt-2 text-xs text-muted">Ocorrências com afastamento laboral</p>
             </Card>
           </>
         )}
@@ -266,11 +388,16 @@ export default function Acidentes() {
           <div className="lg:col-span-2">
             <select
               value={tipoFiltro}
-              onChange={(e) => setTipoFiltro(e.target.value as '' | TipoAcidente)}
+              onChange={(e) => {
+                const novoTipo = e.target.value as '' | TipoAcidente
+                setSomenteAcidentes(false)
+                setTipoFiltro(novoTipo)
+                sincronizarUrl(false, novoTipo, gravidadeFiltro)
+              }}
               aria-label="Filtrar por tipo de acidente"
               className={inputCls}
             >
-              <option value="">Todos os tipos</option>
+              <option value="">{somenteAcidentes ? 'Típico + Trajeto' : 'Todos os tipos'}</option>
               <option value="TYPICAL">Típico</option>
               <option value="COMMUTE">Trajeto</option>
               <option value="NEAR_MISS">Quase-Acidente</option>
@@ -280,7 +407,11 @@ export default function Acidentes() {
           <div className="lg:col-span-2">
             <select
               value={gravidadeFiltro}
-              onChange={(e) => setGravidadeFiltro(e.target.value as '' | GravidadeAcidente)}
+              onChange={(e) => {
+                const novaGravidade = e.target.value as '' | GravidadeAcidente
+                setGravidadeFiltro(novaGravidade)
+                sincronizarUrl(somenteAcidentes, tipoFiltro, novaGravidade)
+              }}
               aria-label="Filtrar por gravidade"
               className={inputCls}
             >
@@ -329,7 +460,19 @@ export default function Acidentes() {
               {pluralizar(acidentes.length, 'ocorrência', 'ocorrências', false)}
             </span>
           )}
-          {temFiltroAtivo && <span className="text-accent">Filtros ativos</span>}
+          {temFiltroAtivo && !carregando && (
+            <div className="flex flex-wrap items-center gap-2">
+              {rotuloFiltroCard && <Badge tom="info">{rotuloFiltroCard}</Badge>}
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+              >
+                <X className="h-3 w-3" />
+                Limpar filtro
+              </button>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -352,7 +495,8 @@ export default function Acidentes() {
       )}
 
       {/* Tabela de Ocorrências */}
-      <Card className="min-w-0 overflow-hidden p-0">
+      <div ref={tabelaRef} className="min-w-0 scroll-mt-4">
+        <Card className="min-w-0 overflow-hidden p-0">
         <TabelaResponsiva>
           <table className="w-full min-w-[860px] border-collapse text-left">
             <thead>
@@ -489,8 +633,9 @@ export default function Acidentes() {
                 ))}
             </tbody>
           </table>
-        </TabelaResponsiva>
-      </Card>
+          </TabelaResponsiva>
+        </Card>
+      </div>
 
       {/* Modais */}
       <ModalNovoAcidente

@@ -190,7 +190,7 @@ function montarKpis(
       )} de ${pluralizar(efetivoTotal, 'colaborador', 'colaboradores')}`,
       icon: Users,
       cor: 'sky',
-      destino: '/colaboradores',
+      destino: '/colaboradores?status=ACTIVE',
     },
     {
       titulo: 'Acidentes no Período',
@@ -202,7 +202,7 @@ function montarKpis(
       )} (${pluralizar(totalOcorrencias, 'ocorrência', 'ocorrências')} no total)`,
       icon: AlertTriangle,
       cor: 'red',
-      destino: '/acidentes',
+      destino: '/acidentes?tipo=ACIDENTES',
       comparativo: badgeVariacao(comp?.variacaoAcidentes),
     },
     {
@@ -211,7 +211,7 @@ function montarKpis(
       subtitulo: 'Troca preventiva NR-06',
       icon: HardHat,
       cor: 'amber',
-      destino: '/epis',
+      destino: '/epis?filtro=vencendo',
     },
     {
       titulo: 'Kaizens (Seg. e Ergonomia)',
@@ -220,7 +220,7 @@ function montarKpis(
       subtituloRisco: rebaPiora,
       icon: Lightbulb,
       cor: rebaPiora ? 'red' : 'emerald',
-      destino: '/kaizens',
+      destino: '/kaizens?status=IMPLEMENTED',
     },
   ]
 }
@@ -429,9 +429,19 @@ export default function Dashboard() {
         {/* Bloco Hero (xl:col-span-4) — Dias Sem Acidentes com Afastamento */}
         <motion.div
           whileHover={{ y: -4 }}
+          whileTap={{ scale: 0.99 }}
           transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/acidentes?tipo=WITH_LEAVE')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              navigate('/acidentes?tipo=WITH_LEAVE')
+            }
+          }}
           style={{ background: 'linear-gradient(145deg, #0B2545 0%, #0F3460 100%)' }}
-          className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[26px] border border-[#10B981]/35 p-[22px] shadow-[0_10px_28px_rgba(11,37,69,0.2)] xl:col-span-4"
+          className="group relative flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[26px] border border-[#10B981]/35 p-[22px] shadow-[0_10px_28px_rgba(11,37,69,0.2)] outline-none transition-shadow hover:border-[#38BDF8]/60 hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent xl:col-span-4"
         >
           <div
             aria-hidden="true"
@@ -493,7 +503,8 @@ export default function Dashboard() {
             ) : (
               <>
                 <Link
-                  to="/saude"
+                  to="/saude?aba=CONSULTAS&status=SCHEDULED"
+                  onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
                 >
                   <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
@@ -535,48 +546,39 @@ export default function Dashboard() {
           {!carregando &&
             dados &&
             kpis.map((kpi) => (
-              <div
+              <Card
                 key={kpi.titulo}
-                role="button"
-                tabIndex={0}
                 onClick={() => navigate(kpi.destino)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    navigate(kpi.destino)
-                  }
-                }}
-                className="group min-w-0 cursor-pointer text-left outline-none"
+                ariaLabel={`${kpi.titulo} — abrir listagem filtrada`}
+                className="group flex h-full min-w-0 flex-col justify-between p-[18px]"
               >
-                <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
-                  <div className="flex items-start justify-between gap-2">
-                    <IconBox icon={kpi.icon} cor={kpi.cor} />
-                    <div className="flex items-center gap-2">
-                      {kpi.comparativo && (
-                        <Badge tom={kpi.comparativo.tom}>
-                          <span className="font-mono tabular-nums">{kpi.comparativo.texto}</span>
-                        </Badge>
-                      )}
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
-                    </div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={kpi.icon} cor={kpi.cor} />
+                  <div className="flex items-center gap-2">
+                    {kpi.comparativo && (
+                      <Badge tom={kpi.comparativo.tom}>
+                        <span className="font-mono tabular-nums">{kpi.comparativo.texto}</span>
+                      </Badge>
+                    )}
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
                   </div>
+                </div>
 
-                  <div className="mt-3">
-                    <p className="text-[12.5px] font-semibold text-body">{kpi.titulo}</p>
-                    <p className="mt-1 font-mono text-[30px] font-bold tracking-tight text-main tabular-nums">
-                      {formatarNumero(kpi.valor)}
-                    </p>
-                  </div>
-
-                  <p
-                    className={`mt-1.5 text-xs tabular-nums ${
-                      kpi.subtituloRisco ? 'font-semibold text-risk' : 'text-muted'
-                    }`}
-                  >
-                    {kpi.subtitulo}
+                <div className="mt-3">
+                  <p className="text-[12.5px] font-semibold text-body">{kpi.titulo}</p>
+                  <p className="mt-1 font-mono text-[30px] font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(kpi.valor)}
                   </p>
-                </Card>
-              </div>
+                </div>
+
+                <p
+                  className={`mt-1.5 text-xs tabular-nums ${
+                    kpi.subtituloRisco ? 'font-semibold text-risk' : 'text-muted'
+                  }`}
+                >
+                  {kpi.subtitulo}
+                </p>
+              </Card>
             ))}
         </div>
       </div>

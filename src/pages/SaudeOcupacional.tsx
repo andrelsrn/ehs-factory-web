@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CalendarClock,
   CalendarX,
   CheckCircle2,
   ClipboardCheck,
+  ClockAlert,
   FileHeart,
   HeartPulse,
   Lock,
@@ -35,7 +36,8 @@ import type {
   TipoConsulta,
 } from '../services/api'
 import { Badge } from '../components/ui/Badge'
-import { Card } from '../components/ui/Card'
+import { Card, SeloFiltroAtivo } from '../components/ui/Card'
+import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
@@ -67,9 +69,27 @@ import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 type AbaSaude = 'CONSULTAS' | 'CANDIDATOS' | 'AFASTAMENTOS' | 'EQUIPE'
 type FiltroStatusConsulta = '' | StatusConsulta | 'OVERDUE'
 
+const ABAS_VALIDAS: ReadonlyArray<AbaSaude> = ['CONSULTAS', 'CANDIDATOS', 'AFASTAMENTOS', 'EQUIPE']
+const STATUS_CONSULTA_FILTROS: ReadonlyArray<FiltroStatusConsulta> = [
+  'SCHEDULED',
+  'OVERDUE',
+  'COMPLETED',
+  'CANCELED',
+]
+
 export default function SaudeOcupacional() {
   const navigate = useNavigate()
-  const [abaAtiva, setAbaAtiva] = useState<AbaSaude>('CONSULTAS')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const secaoConteudoRef = useRef<HTMLDivElement | null>(null)
+
+  const [abaAtiva, setAbaAtiva] = useState<AbaSaude>(() => {
+    const abaParam = (searchParams.get('aba') ?? '').toUpperCase()
+    if (ABAS_VALIDAS.includes(abaParam as AbaSaude)) return abaParam as AbaSaude
+    if (searchParams.get('inss') === 'true' || (searchParams.get('filtro') ?? '').toUpperCase() === 'INSS') {
+      return 'AFASTAMENTOS'
+    }
+    return 'CONSULTAS'
+  })
 
   // Estado: Equipe Médica
   const [equipe, setEquipe] = useState<MembroEquipeMedica[]>([])
@@ -92,15 +112,21 @@ export default function SaudeOcupacional() {
   const [carregandoAfastamentos, setCarregandoAfastamentos] = useState(true)
   const [erroAfastamentos, setErroAfastamentos] = useState<string | null>(null)
 
-  // Filtros locais por aba
+  // Filtros locais por aba (inicializados via query params)
   const [buscaConsultas, setBuscaConsultas] = useState('')
   const [tipoConsultaFiltro, setTipoConsultaFiltro] = useState<'' | TipoConsulta>('')
-  const [statusConsultaFiltro, setStatusConsultaFiltro] = useState<FiltroStatusConsulta>('')
+  const [statusConsultaFiltro, setStatusConsultaFiltro] = useState<FiltroStatusConsulta>(() => {
+    const st = (searchParams.get('status') ?? '').toUpperCase()
+    return STATUS_CONSULTA_FILTROS.includes(st as FiltroStatusConsulta) ? (st as FiltroStatusConsulta) : ''
+  })
 
   const [buscaCandidatos, setBuscaCandidatos] = useState('')
   const [statusCandidatoFiltro, setStatusCandidatoFiltro] = useState<'' | 'PRE_ADMISSION' | 'UNFIT_ADMISSION'>('')
 
   const [buscaAfastamentos, setBuscaAfastamentos] = useState('')
+  const [somenteInss, setSomenteInss] = useState<boolean>(() => {
+    return searchParams.get('inss') === 'true' || (searchParams.get('filtro') ?? '').toUpperCase() === 'INSS'
+  })
 
   const [buscaEquipe, setBuscaEquipe] = useState('')
   const [especialidadeFiltro, setEspecialidadeFiltro] = useState<'' | EspecialidadeMedica>('')
@@ -269,14 +295,16 @@ export default function SaudeOcupacional() {
 
   const afastamentosFiltrados = useMemo(() => {
     const termo = buscaAfastamentos.trim().toLowerCase()
-    if (!termo) return afastamentos
-    return afastamentos.filter(
-      (a) =>
+    return afastamentos.filter((a) => {
+      if (somenteInss && !a.encaminhamentoInss) return false
+      if (!termo) return true
+      return (
         a.nomeColaborador.toLowerCase().includes(termo) ||
         a.setorColaborador.toLowerCase().includes(termo) ||
         (a.codigoCid10 ?? '').toLowerCase().includes(termo)
-    )
-  }, [afastamentos, buscaAfastamentos])
+      )
+    })
+  }, [afastamentos, buscaAfastamentos, somenteInss])
 
   const equipeFiltrada = useMemo(() => {
     const termo = buscaEquipe.trim().toLowerCase()
@@ -321,6 +349,54 @@ export default function SaudeOcupacional() {
     { id: 'AFASTAMENTOS', rotulo: 'Afastamentos & INSS', contador: afastamentos.length, carregando: carregandoAfastamentos },
     { id: 'EQUIPE', rotulo: 'Equipe Médica', contador: equipe.length, carregando: carregandoEquipe },
   ]
+
+  const cardAgendadasAtivo = abaAtiva === 'CONSULTAS' && statusConsultaFiltro === 'SCHEDULED'
+  const cardVencidasAtivo = abaAtiva === 'CONSULTAS' && statusConsultaFiltro === 'OVERDUE'
+  const cardCandidatosAtivo = abaAtiva === 'CANDIDATOS' && statusCandidatoFiltro === 'PRE_ADMISSION'
+  const cardInssAtivo = abaAtiva === 'AFASTAMENTOS' && somenteInss
+  const cardEquipeAtivo = abaAtiva === 'EQUIPE'
+
+  const acionarCardConsultas = (alvo: 'SCHEDULED' | 'OVERDUE') => {
+    const jaAtivo = abaAtiva === 'CONSULTAS' && statusConsultaFiltro === alvo
+    const proximo: FiltroStatusConsulta = jaAtivo ? '' : alvo
+    setAbaAtiva('CONSULTAS')
+    setStatusConsultaFiltro(proximo)
+    const params = new URLSearchParams()
+    params.set('aba', 'CONSULTAS')
+    if (proximo) params.set('status', proximo)
+    setSearchParams(params, { replace: true })
+    rolarParaSecao(secaoConteudoRef.current)
+  }
+
+  const acionarCardCandidatos = () => {
+    const jaAtivo = cardCandidatosAtivo
+    const proximo: '' | 'PRE_ADMISSION' = jaAtivo ? '' : 'PRE_ADMISSION'
+    setAbaAtiva('CANDIDATOS')
+    setStatusCandidatoFiltro(proximo)
+    const params = new URLSearchParams()
+    params.set('aba', 'CANDIDATOS')
+    setSearchParams(params, { replace: true })
+    rolarParaSecao(secaoConteudoRef.current)
+  }
+
+  const acionarCardAfastamentosInss = () => {
+    const proximoInss = !(abaAtiva === 'AFASTAMENTOS' && somenteInss)
+    setAbaAtiva('AFASTAMENTOS')
+    setSomenteInss(proximoInss)
+    const params = new URLSearchParams()
+    params.set('aba', 'AFASTAMENTOS')
+    if (proximoInss) params.set('inss', 'true')
+    setSearchParams(params, { replace: true })
+    rolarParaSecao(secaoConteudoRef.current)
+  }
+
+  const acionarCardEquipe = () => {
+    setAbaAtiva('EQUIPE')
+    const params = new URLSearchParams()
+    params.set('aba', 'EQUIPE')
+    setSearchParams(params, { replace: true })
+    rolarParaSecao(secaoConteudoRef.current)
+  }
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
@@ -399,9 +475,15 @@ export default function SaudeOcupacional() {
         )}
       </div>
 
-      {/* Cards de resumo executivo */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card destaque={!carregandoConsultas} className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+      {/* Cards de resumo executivo interativos */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <Card
+          destaque={!carregandoConsultas}
+          ativo={!carregandoConsultas && cardAgendadasAtivo}
+          onClick={carregandoConsultas ? undefined : () => acionarCardConsultas('SCHEDULED')}
+          ariaLabel="Abrir aba Consultas & ASOs filtrando consultas agendadas"
+          className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+        >
           {carregandoConsultas ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-9 w-9 rounded-xl" />
@@ -412,22 +494,60 @@ export default function SaudeOcupacional() {
           ) : (
             <>
               <div>
-                <IconBox icon={CalendarClock} cor="sky" />
-                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">Consultas &amp; ASOs</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={CalendarClock} cor="sky" />
+                  {cardAgendadasAtivo && <SeloFiltroAtivo destaque />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
+                  Consultas Agendadas
+                </p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
-                  {formatarNumero(consultas.length)}
+                  {formatarNumero(resumo.agendadas)}
                 </p>
               </div>
               <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-                {pluralizar(resumo.agendadas, 'agendada', 'agendadas')}
-                {resumo.vencidas > 0 ? ` (${pluralizar(resumo.vencidas, 'vencida', 'vencidas')})` : ''} ·{' '}
-                {pluralizar(resumo.aptos, 'apto', 'aptos')}
+                {`${formatarNumero(consultas.length)} no total · ${pluralizar(resumo.aptos, 'apto', 'aptos')}`}
               </p>
             </>
           )}
         </Card>
 
-        <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+        <Card
+          ativo={!carregandoConsultas && cardVencidasAtivo}
+          onClick={carregandoConsultas ? undefined : () => acionarCardConsultas('OVERDUE')}
+          ariaLabel="Abrir aba Consultas & ASOs filtrando consultas vencidas"
+          className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+        >
+          {carregandoConsultas ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </div>
+          ) : (
+            <>
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ClockAlert} cor={resumo.vencidas > 0 ? 'red' : 'emerald'} />
+                  {cardVencidasAtivo && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Consultas Vencidas</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.vencidas)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Agendadas com prazo expirado</p>
+            </>
+          )}
+        </Card>
+
+        <Card
+          ativo={!carregandoColab && cardCandidatosAtivo}
+          onClick={carregandoColab ? undefined : acionarCardCandidatos}
+          ariaLabel="Abrir aba Candidatos filtrando pré-admissão"
+          className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+        >
           {carregandoColab ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-9 w-9 rounded-xl" />
@@ -438,18 +558,26 @@ export default function SaudeOcupacional() {
           ) : (
             <>
               <div>
-                <IconBox icon={UserCheck} cor="emerald" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={UserCheck} cor="emerald" />
+                  {cardCandidatosAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Candidatos em Triagem</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.preAdmissao)}
                 </p>
               </div>
-              <p className="mt-2 text-xs text-muted">Aguardando conclusão do ASO Admissional</p>
+              <p className="mt-2 text-xs text-muted">Aguardando ASO Admissional</p>
             </>
           )}
         </Card>
 
-        <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+        <Card
+          ativo={!carregandoAfastamentos && cardInssAtivo}
+          onClick={carregandoAfastamentos ? undefined : acionarCardAfastamentosInss}
+          ariaLabel="Abrir aba Afastamentos filtrando encaminhamentos ao INSS"
+          className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+        >
           {carregandoAfastamentos ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-9 w-9 rounded-xl" />
@@ -460,20 +588,28 @@ export default function SaudeOcupacional() {
           ) : (
             <>
               <div>
-                <IconBox icon={CalendarX} cor={resumo.inss > 0 ? 'red' : 'amber'} />
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Afastamentos Médicos</p>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={CalendarX} cor={resumo.inss > 0 ? 'red' : 'amber'} />
+                  {cardInssAtivo && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Encaminhamentos INSS</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(afastamentos.length)}
+                  {formatarNumero(resumo.inss)}
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
-                {formatarDias(resumo.diasPerdidos)} · {formatarNumero(resumo.inss)} INSS (&gt; 15 dias)
+                {`${pluralizar(afastamentos.length, 'afastamento')} · ${formatarDias(resumo.diasPerdidos)}`}
               </p>
             </>
           )}
         </Card>
 
-        <Card className="flex h-full min-w-0 flex-col justify-between p-[18px]">
+        <Card
+          ativo={!carregandoEquipe && cardEquipeAtivo}
+          onClick={carregandoEquipe ? undefined : acionarCardEquipe}
+          ariaLabel="Abrir aba Equipe Médica"
+          className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+        >
           {carregandoEquipe ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="h-9 w-9 rounded-xl" />
@@ -484,7 +620,10 @@ export default function SaudeOcupacional() {
           ) : (
             <>
               <div>
-                <IconBox icon={Stethoscope} cor="sky" />
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Stethoscope} cor="sky" />
+                  {cardEquipeAtivo && <SeloFiltroAtivo />}
+                </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-body">Equipe Multidisciplinar</p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
                   {formatarNumero(resumo.equipeAtiva)}
@@ -497,7 +636,7 @@ export default function SaudeOcupacional() {
       </div>
 
       {/* Navegação por Abas */}
-      <div className="flex min-w-0 items-center justify-between gap-3">
+      <div ref={secaoConteudoRef} className="flex min-w-0 scroll-mt-4 items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Seções de Saúde Ocupacional"
@@ -599,6 +738,7 @@ export default function SaudeOcupacional() {
                     setBuscaConsultas('')
                     setTipoConsultaFiltro('')
                     setStatusConsultaFiltro('')
+                    setSearchParams({ aba: 'CONSULTAS' }, { replace: true })
                   }}
                   className="w-full rounded-full border border-line bg-subcard px-4 py-2.5 text-xs font-semibold text-main transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -606,6 +746,29 @@ export default function SaudeOcupacional() {
                 </button>
               </div>
             </div>
+
+            {(buscaConsultas.trim() || tipoConsultaFiltro || statusConsultaFiltro) && !carregandoConsultas && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+                <span className="tabular-nums">
+                  Exibindo <strong className="font-semibold text-main">{formatarNumero(consultasFiltradas.length)}</strong>{' '}
+                  de <strong className="font-semibold text-main">{formatarNumero(consultas.length)}</strong>{' '}
+                  {pluralizar(consultas.length, 'consulta', 'consultas', false)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBuscaConsultas('')
+                    setTipoConsultaFiltro('')
+                    setStatusConsultaFiltro('')
+                    setSearchParams({ aba: 'CONSULTAS' }, { replace: true })
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+                >
+                  <X className="h-3 w-3" />
+                  Limpar filtro
+                </button>
+              </div>
+            )}
           </Card>
 
           {erroConsultas && (
@@ -842,6 +1005,27 @@ export default function SaudeOcupacional() {
                 </button>
               </div>
             </div>
+
+            {(buscaCandidatos.trim() || statusCandidatoFiltro) && !carregandoColab && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+                <span className="tabular-nums">
+                  Exibindo <strong className="font-semibold text-main">{formatarNumero(candidatosFiltrados.length)}</strong>{' '}
+                  de <strong className="font-semibold text-main">{formatarNumero(candidatos.length)}</strong>{' '}
+                  {pluralizar(candidatos.length, 'candidato', 'candidatos', false)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBuscaCandidatos('')
+                    setStatusCandidatoFiltro('')
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+                >
+                  <X className="h-3 w-3" />
+                  Limpar filtro
+                </button>
+              </div>
+            )}
           </Card>
 
           {erroColab && (
@@ -999,34 +1183,81 @@ export default function SaudeOcupacional() {
                 )}
               </div>
 
-              {/* Toggle LGPD — Visão Médica */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={visaoMedica}
-                onClick={() => setVisaoMedica((v) => !v)}
-                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${visaoMedica
-                    ? 'border-accent/40 bg-accent/10 text-main'
-                    : 'border-line bg-subcard text-body hover:border-line-strong hover:text-main'
+              {/* Filtro INSS + Toggle LGPD — Visão Médica */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const proximo = !somenteInss
+                    setSomenteInss(proximo)
+                    const params = new URLSearchParams()
+                    params.set('aba', 'AFASTAMENTOS')
+                    if (proximo) params.set('inss', 'true')
+                    setSearchParams(params, { replace: true })
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                    somenteInss
+                      ? 'border-anchor bg-anchor text-anchor-text'
+                      : 'border-line bg-subcard text-body hover:border-line-strong hover:text-main'
                   }`}
-              >
-                {visaoMedica ? (
-                  <Unlock className="h-3.5 w-3.5 text-accent" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 text-muted" />
-                )}
-                <span>Visão Médica (exibir CID-10)</span>
-                <span
-                  className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${visaoMedica ? 'bg-accent' : 'bg-line-strong'
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <span>Somente INSS (&gt; 15 dias)</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={visaoMedica}
+                  onClick={() => setVisaoMedica((v) => !v)}
+                  className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${visaoMedica
+                      ? 'border-accent/40 bg-accent/10 text-main'
+                      : 'border-line bg-subcard text-body hover:border-line-strong hover:text-main'
                     }`}
                 >
+                  {visaoMedica ? (
+                    <Unlock className="h-3.5 w-3.5 text-accent" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 text-muted" />
+                  )}
+                  <span>Visão Médica (exibir CID-10)</span>
                   <span
-                    className={`h-3 w-3 rounded-full bg-white transition-transform ${visaoMedica ? 'translate-x-3' : 'translate-x-0'
+                    className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${visaoMedica ? 'bg-accent' : 'bg-line-strong'
                       }`}
-                  />
-                </span>
-              </button>
+                  >
+                    <span
+                      className={`h-3 w-3 rounded-full bg-white transition-transform ${visaoMedica ? 'translate-x-3' : 'translate-x-0'
+                        }`}
+                    />
+                  </span>
+                </button>
+              </div>
             </div>
+
+            {(buscaAfastamentos.trim() || somenteInss) && !carregandoAfastamentos && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-muted">
+                <span className="tabular-nums">
+                  Exibindo <strong className="font-semibold text-main">{formatarNumero(afastamentosFiltrados.length)}</strong>{' '}
+                  de <strong className="font-semibold text-main">{formatarNumero(afastamentos.length)}</strong>{' '}
+                  {pluralizar(afastamentos.length, 'afastamento', 'afastamentos', false)}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {somenteInss && <Badge tom="perigo">Filtro: Encaminhados INSS</Badge>}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBuscaAfastamentos('')
+                      setSomenteInss(false)
+                      setSearchParams({ aba: 'AFASTAMENTOS' }, { replace: true })
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+                  >
+                    <X className="h-3 w-3" />
+                    Limpar filtro
+                  </button>
+                </div>
+              </div>
+            )}
           </Card>
 
           {erroAfastamentos && (

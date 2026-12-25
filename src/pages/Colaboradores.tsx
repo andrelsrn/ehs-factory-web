@@ -1,21 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  CalendarX,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Eye,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react'
 import { getColaboradores, getErrorMessage, getSetores } from '../services/api'
 import type { Colaborador, Setor, StatusColaborador } from '../services/api'
 import { Badge } from '../components/ui/Badge'
-import { Card } from '../components/ui/Card'
+import { Card, SeloFiltroAtivo } from '../components/ui/Card'
+import { rolarParaSecao } from '../utils/scroll'
+import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoColaborador } from '../components/colaboradores/ModalNovoColaborador'
@@ -30,8 +36,18 @@ import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
 const TAMANHO_PAGINA = 10
 const LOTE_BUSCA_GLOBAL = 1000
+const STATUS_VALIDOS: ReadonlyArray<StatusColaborador> = [
+  'ACTIVE',
+  'ON_LEAVE',
+  'TERMINATED',
+  'PRE_ADMISSION',
+  'UNFIT_ADMISSION',
+]
 
 export default function Colaboradores() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabelaRef = useRef<HTMLDivElement | null>(null)
+
   const [todosColaboradores, setTodosColaboradores] = useState<Colaborador[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
   const [pagina, setPagina] = useState(0)
@@ -39,10 +55,13 @@ export default function Colaboradores() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
-  // Filtros globais sobre toda a base em cache no cliente
+  // Filtros globais sobre toda a base em cache no cliente (inicializados via URL)
   const [busca, setBusca] = useState('')
   const [setorFiltro, setSetorFiltro] = useState('')
-  const [statusFiltro, setStatusFiltro] = useState<'' | StatusColaborador>('')
+  const [statusFiltro, setStatusFiltro] = useState<'' | StatusColaborador>(() => {
+    const st = (searchParams.get('status') ?? '').toUpperCase()
+    return STATUS_VALIDOS.includes(st as StatusColaborador) ? (st as StatusColaborador) : ''
+  })
 
   // Modais / Toast
   const [modalAberto, setModalAberto] = useState(false)
@@ -94,6 +113,14 @@ export default function Colaboradores() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  const resumo = useMemo(() => {
+    const ativos = todosColaboradores.filter((c) => c.status === 'ACTIVE').length
+    const afastados = todosColaboradores.filter((c) => c.status === 'ON_LEAVE').length
+    const preAdmissao = todosColaboradores.filter((c) => c.status === 'PRE_ADMISSION').length
+    const desligados = todosColaboradores.filter((c) => c.status === 'TERMINATED').length
+    return { ativos, afastados, preAdmissao, desligados }
+  }, [todosColaboradores])
+
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
     return todosColaboradores.filter((c) => {
@@ -117,11 +144,26 @@ export default function Colaboradores() {
 
   const temFiltroAtivo = Boolean(busca.trim() || setorFiltro || statusFiltro)
 
+  const sincronizarStatusUrl = (proximoStatus: '' | StatusColaborador) => {
+    const params = new URLSearchParams()
+    if (proximoStatus) params.set('status', proximoStatus)
+    setSearchParams(params, { replace: true })
+  }
+
+  const selecionarCardStatus = (alvo: '' | StatusColaborador) => {
+    const proximo: '' | StatusColaborador = alvo !== '' && statusFiltro === alvo ? '' : alvo
+    setStatusFiltro(proximo)
+    setPagina(0)
+    sincronizarStatusUrl(proximo)
+    rolarParaSecao(tabelaRef.current)
+  }
+
   const limparFiltros = () => {
     setBusca('')
     setSetorFiltro('')
     setStatusFiltro('')
     setPagina(0)
+    setSearchParams({}, { replace: true })
   }
 
   const aoCadastrarSucesso = (criado: Colaborador) => {
@@ -185,6 +227,103 @@ export default function Colaboradores() {
         </button>
       </div>
 
+      {/* Cards de KPI interativos */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {carregando ? (
+          Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
+              <Skeleton className="h-9 w-9 rounded-xl" />
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-36" />
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card
+              destaque
+              ativo={statusFiltro === ''}
+              onClick={() => selecionarCardStatus('')}
+              ariaLabel="Exibir todos os colaboradores"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={Users} cor="sky" />
+                  {statusFiltro === '' && <SeloFiltroAtivo destaque rotulo="Todos" />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
+                  Total de Colaboradores
+                </p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                  {formatarNumero(todosColaboradores.length)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
+                {pluralizar(resumo.desligados, 'desligado no histórico', 'desligados no histórico')}
+              </p>
+            </Card>
+
+            <Card
+              ativo={statusFiltro === 'ACTIVE'}
+              onClick={() => selecionarCardStatus('ACTIVE')}
+              ariaLabel="Filtrar colaboradores ativos"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={UserCheck} cor="emerald" />
+                  {statusFiltro === 'ACTIVE' && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Colaboradores Ativos</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.ativos)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Efetivo em operação regular</p>
+            </Card>
+
+            <Card
+              ativo={statusFiltro === 'ON_LEAVE'}
+              onClick={() => selecionarCardStatus('ON_LEAVE')}
+              ariaLabel="Filtrar colaboradores afastados"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={CalendarX} cor={resumo.afastados > 0 ? 'amber' : 'emerald'} />
+                  {statusFiltro === 'ON_LEAVE' && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Afastados</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.afastados)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Em afastamento médico / INSS</p>
+            </Card>
+
+            <Card
+              ativo={statusFiltro === 'PRE_ADMISSION'}
+              onClick={() => selecionarCardStatus('PRE_ADMISSION')}
+              ariaLabel="Filtrar candidatos em pré-admissão"
+              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <IconBox icon={ClipboardCheck} cor="sky" />
+                  {statusFiltro === 'PRE_ADMISSION' && <SeloFiltroAtivo />}
+                </div>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">Pré-admissão (ASO)</p>
+                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                  {formatarNumero(resumo.preAdmissao)}
+                </p>
+              </div>
+              <p className="mt-2 text-xs text-muted">Aguardando conclusão admissional</p>
+            </Card>
+          </>
+        )}
+      </div>
+
       {/* Barra de Busca e Filtros */}
       <Card className="min-w-0 p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -239,8 +378,10 @@ export default function Colaboradores() {
             <select
               value={statusFiltro}
               onChange={(e) => {
-                setStatusFiltro(e.target.value as '' | StatusColaborador)
+                const novoStatus = e.target.value as '' | StatusColaborador
+                setStatusFiltro(novoStatus)
                 setPagina(0)
+                sincronizarStatusUrl(novoStatus)
               }}
               aria-label="Filtrar por status"
               className={inputCls}
@@ -279,7 +420,19 @@ export default function Colaboradores() {
                 ` · ${pluralizar(todosColaboradores.length, 'colaborador', 'colaboradores')} no total`}
             </span>
           )}
-          {temFiltroAtivo && !carregando && <span className="text-accent">Busca global ativa em toda a base</span>}
+          {temFiltroAtivo && !carregando && (
+            <div className="flex flex-wrap items-center gap-2">
+              {statusFiltro && <Badge tom="info">{`Status: ${STATUS_COLABORADOR_LABEL[statusFiltro]}`}</Badge>}
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="inline-flex items-center gap-1 rounded-full border border-anchor/30 bg-subcard px-3 py-1 text-xs font-semibold text-main transition-colors hover:border-anchor"
+              >
+                <X className="h-3 w-3" />
+                Limpar filtro
+              </button>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -302,7 +455,8 @@ export default function Colaboradores() {
       )}
 
       {/* Tabela de Colaboradores */}
-      <Card className="min-w-0 overflow-hidden p-0">
+      <div ref={tabelaRef} className="min-w-0 scroll-mt-4">
+        <Card className="min-w-0 overflow-hidden p-0">
         <TabelaResponsiva>
           <table className="w-full min-w-[780px] border-collapse text-left">
             <thead>
@@ -483,8 +637,9 @@ export default function Colaboradores() {
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
-        </div>
-      </Card>
+          </div>
+        </Card>
+      </div>
 
       {/* Modais */}
       <ModalNovoColaborador
