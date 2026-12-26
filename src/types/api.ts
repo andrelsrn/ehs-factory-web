@@ -449,3 +449,50 @@ export interface DashboardFiltros {
   dataInicio?: string
   dataFim?: string
 }
+
+// ---------- Observações (QR Code) & Pirâmide de Bird ----------
+export type TipoObservacao = 'UNSAFE_CONDITION' | 'UNSAFE_ACT'
+export type StatusObservacao = 'OPEN' | 'IN_ACTION' | 'RESOLVED' | 'DISMISSED'
+
+export interface Observacao {
+  id: string
+  numeroProtocolo: string
+  nomeReportante: string
+  matriculaReportante: string
+  setorTrabalhoId: string
+  nomeSetorTrabalho?: string
+  setorOcorrenciaId: string
+  nomeSetorOcorrencia?: string
+  tipoObservacao: TipoObservacao
+  itemSelecionado: string
+  detalhes: string | null
+  status: StatusObservacao
+  acaoTomada: string | null
+  criadoEm: string
+  atualizadoEm?: string | null
+  tratadoEm?: string | null
+}
+
+export interface ObservacaoRequest {
+  nomeReportante: string
+  matriculaReportante: string
+  setorTrabalhoId: string
+  setorOcorrenciaId: string
+  tipoObservacao: TipoObservacao
+  itemSelecionado: string
+  detalhes?: string
+}
+
+export interface TratarObservacaoRequest {
+  status: StatusObservacao
+  acaoTomada?: string
+}
+
+export interface PiramideBirdResponse {
+  acidentesComAfastamentoEFatais: number
+  acidentesSemAfastamento: number
+  quaseAcidentes: number
+  condicoesInseguras: number
+  comportamentosInseguros: number
+  totalBaseDesvios: number
+}

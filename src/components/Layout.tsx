@@ -12,6 +12,7 @@ import {
   Menu,
   Moon,
   Sun,
+  Triangle,
   Users,
   X,
 } from 'lucide-react'
@@ -29,6 +30,7 @@ const itens: ItemMenu[] = [
   { to: '/colaboradores', label: 'Colaboradores', icon: Users },
   { to: '/epis', label: 'Controle de EPIs', icon: HardHat },
   { to: '/acidentes', label: 'Acidentes', icon: AlertTriangle },
+  { to: '/seguranca/piramide', label: 'Pirâmide de Bird', icon: Triangle },
   { to: '/kaizens', label: 'Kaizens', icon: Lightbulb },
   { to: '/saude', label: 'Saúde Ocupacional', icon: HeartPulse },
 ]
@@ -77,7 +79,7 @@ function SidebarDesktop() {
       initial={false}
       animate={{ width: aberto ? 236 : 60 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="sticky top-5 hidden h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-sidebar-line bg-sidebar p-2.5 shadow-card lg:flex"
+      className="sticky top-5 hidden h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-sidebar-line bg-sidebar p-2.5 shadow-card lg:flex print:hidden"
     >
       {/* Marca + toggle */}
       <div
@@ -187,7 +189,7 @@ function MenuMobileOverlay() {
   return (
     <>
       {/* Barra superior compacta visível apenas em < lg */}
-      <header className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-sidebar-line bg-sidebar px-4 py-2.5 shadow-card lg:hidden">
+      <header className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-sidebar-line bg-sidebar px-4 py-2.5 shadow-card lg:hidden print:hidden">
         <div className="flex items-center gap-2.5">
           <button
             type="button"

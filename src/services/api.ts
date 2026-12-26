@@ -25,14 +25,18 @@ import type {
   KaizenRequest,
   MembroEquipeMedica,
   MembroEquipeMedicaRequest,
+  Observacao,
+  ObservacaoRequest,
   Page,
   PaginacaoParams,
   ParteCorpo,
+  PiramideBirdResponse,
   ProblemDetail,
   ProntuarioBasicoUpdateRequest,
   ProntuarioCompleto,
   ProntuarioFiltroParams,
   Setor,
+  TratarObservacaoRequest,
 } from '../types/api'
 
 export * from '../types/api'
@@ -76,6 +80,30 @@ export async function getDashboard(filtros: DashboardFiltros = {}): Promise<Dash
   if (filtros.dataInicio) params.dataInicio = filtros.dataInicio
   if (filtros.dataFim) params.dataFim = filtros.dataFim
   const { data } = await api.get<DashboardResponse>('/dashboard', { params })
+  return data
+}
+
+export async function getPiramideBird(filtros: DashboardFiltros = {}): Promise<PiramideBirdResponse> {
+  const params: DashboardFiltros = {}
+  if (filtros.dataInicio) params.dataInicio = filtros.dataInicio
+  if (filtros.dataFim) params.dataFim = filtros.dataFim
+  const { data } = await api.get<PiramideBirdResponse>('/dashboard/piramide-bird', { params })
+  return data
+}
+
+// ---------- Observações (QR Code) ----------
+export async function getObservacoes(): Promise<Observacao[]> {
+  const { data } = await api.get<Observacao[]>('/observacoes')
+  return data
+}
+
+export async function criarObservacao(payload: ObservacaoRequest): Promise<Observacao> {
+  const { data } = await api.post<Observacao>('/observacoes', payload)
+  return data
+}
+
+export async function tratarObservacao(id: string, payload: TratarObservacaoRequest): Promise<Observacao> {
+  const { data } = await api.patch<Observacao>(`/observacoes/${id}/tratar`, payload)
   return data
 }
 

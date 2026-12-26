@@ -64,3 +64,12 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
   - `tendenciaMensal`: `Array<{ mesReferencia, acidentes, quaseAcidentes, diasPerdidos }>`
   - `acidentesPorDiaSemana`: `Array<{ numeroDia, diaSemana, totalAcidentes }>`
   - `acidentesPorTurno`: `Array<{ turno, totalAcidentes }>`
+- `GET /dashboard/piramide-bird?dataInicio=YYYY-MM-DD&dataFim=YYYY-MM-DD` -> `{ acidentesComAfastamentoEFatais, acidentesSemAfastamento, quaseAcidentes, condicoesInseguras, comportamentosInseguros, totalBaseDesvios }`
+
+## 7. Observações via QR Code (`/observacoes`)
+- `POST /observacoes` -> `{ nomeReportante, matriculaReportante, setorTrabalhoId, setorOcorrenciaId, tipoObservacao, itemSelecionado, detalhes? }` -> retorna `Observacao` com `numeroProtocolo`
+- `GET /observacoes` -> `Array<{ id, numeroProtocolo, nomeReportante, matriculaReportante, setorTrabalhoId, nomeSetorTrabalho?, setorOcorrenciaId, nomeSetorOcorrencia?, tipoObservacao, itemSelecionado, detalhes, status, acaoTomada, criadoEm }>`
+- `PATCH /observacoes/{id}/tratar` -> `{ status, acaoTomada? }`
+- Enums:
+  - `TipoObservacao`: `UNSAFE_CONDITION` | `UNSAFE_ACT`
+  - `StatusObservacao`: `OPEN` | `IN_ACTION` | `RESOLVED` | `DISMISSED`
