@@ -39,6 +39,7 @@ import { Badge } from '../components/ui/Badge'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
+import { TimelineColaborador } from '../components/colaboradores/TimelineColaborador'
 import {
   FormFonoaudiologia,
   FormMedicinaAso,
@@ -79,6 +80,7 @@ export default function ProntuarioDigital() {
   const [exibirSigilo, setExibirSigilo] = useState(false)
   const [aba, setAba] = useState<AbaProntuario>('TIMELINE')
   const [filtroTimeline, setFiltroTimeline] = useState<'' | EspecialidadeMedica>('')
+  const [totalEventosTimeline, setTotalEventosTimeline] = useState<number | null>(null)
 
   // Dados auxiliares para formulários e fallback de nomes/registros
   const [equipeMedica, setEquipeMedica] = useState<MembroEquipeMedica[]>([])
@@ -617,7 +619,7 @@ export default function ProntuarioDigital() {
                   >
                     <span>{item.rotulo}</span>
                     {item.id === 'TIMELINE' &&
-                      (carregando ? (
+                      (carregando && totalEventosTimeline === null ? (
                         <Skeleton className="h-4 w-6 rounded-full" />
                       ) : (
                         <span
@@ -625,7 +627,7 @@ export default function ProntuarioDigital() {
                             ativa ? 'bg-white/20 text-anchor-text' : 'bg-subcard text-muted'
                           }`}
                         >
-                          {formatarNumero(entradasOrdenadas.length)}
+                          {formatarNumero(totalEventosTimeline ?? entradasOrdenadas.length)}
                         </span>
                       ))}
                   </button>
@@ -652,20 +654,35 @@ export default function ProntuarioDigital() {
 
           {/* Conteúdo da Aba Selecionada */}
           {aba === 'TIMELINE' && (
-            <Card className="min-w-0 p-[22px]">
-              <CardHeader
-                titulo="Linha do Tempo Multidisciplinar"
-                subtitulo="Histórico cronológico reverso de exames clínicos, audiometrias e avaliações psicológicas"
-              />
-              {carregando ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-28 w-full rounded-2xl" />
-                  <Skeleton className="h-28 w-full rounded-2xl" />
-                </div>
-              ) : (
-                renderizarListaEntradas(entradasTimelineFiltradas)
+            <div className="space-y-4">
+              <Card className="min-w-0 p-[22px]">
+                <CardHeader
+                  titulo="Linha do Tempo Unificada do Colaborador"
+                  subtitulo="Acidentes, afastamentos, consultas/ASOs, entregas de EPI e registros do prontuário em ordem cronológica"
+                />
+                <TimelineColaborador
+                  colaboradorId={colaboradorId}
+                  prontuarioExterno={prontuario}
+                  onTotalEventosChange={setTotalEventosTimeline}
+                />
+              </Card>
+
+              {exibirSigilo && entradasOrdenadas.length > 0 && (
+                <Card className="min-w-0 p-[22px]">
+                  <CardHeader
+                    titulo="Registros Clínicos Detalhados (Modo Sigilo Ativo)"
+                    subtitulo="Visualização restrita com anotações confidenciais protegidas pela LGPD"
+                  />
+                  {carregando ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-28 w-full rounded-2xl" />
+                    </div>
+                  ) : (
+                    renderizarListaEntradas(entradasTimelineFiltradas)
+                  )}
+                </Card>
               )}
-            </Card>
+            </div>
           )}
 
           {aba === 'MEDICINA' && (

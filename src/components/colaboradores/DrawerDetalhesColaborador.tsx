@@ -7,6 +7,7 @@ import type { Colaborador, StatusColaborador } from '../../services/api'
 import { Badge } from '../ui/Badge'
 import { IconBox } from '../ui/IconBox'
 import { Skeleton } from '../ui/Skeleton'
+import { TimelineColaborador } from './TimelineColaborador'
 import {
   STATUS_COLABORADOR_LABEL,
   STATUS_COLABORADOR_TOM,
@@ -29,6 +30,7 @@ export function DrawerDetalhesColaborador({
   onEditar,
 }: DrawerDetalhesColaboradorProps) {
   const navigate = useNavigate()
+  const [abaFicha, setAbaFicha] = useState<'HISTORICO' | 'CADASTRO'>('HISTORICO')
   const [colaborador, setColaborador] = useState<Colaborador | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -48,6 +50,7 @@ export function DrawerDetalhesColaborador({
 
   useEffect(() => {
     if (!colaboradorId) return
+    setAbaFicha('HISTORICO')
     void carregar(colaboradorId)
   }, [colaboradorId, carregar])
 
@@ -82,7 +85,7 @@ export function DrawerDetalhesColaborador({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-line bg-card shadow-hover"
+            className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-line bg-card shadow-hover"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-line px-6 py-4">
@@ -131,14 +134,14 @@ export function DrawerDetalhesColaborador({
               )}
 
               {!carregando && !erro && colaborador && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div className="rounded-2xl border border-line bg-subcard p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-base font-bold text-main">{colaborador.nomeCompleto}</p>
                         <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-muted tabular-nums">
                           <Hash className="h-3.5 w-3.5" />
-                          {colaborador.matricula ?? 'Sem matrícula'}
+                          {colaborador.matricula ?? 'Sem matrícula'} · {colaborador.nomeSetor}
                         </p>
                       </div>
                       <Badge tom={STATUS_COLABORADOR_TOM[statusEfetivo ?? colaborador.status]}>
@@ -147,58 +150,94 @@ export function DrawerDetalhesColaborador({
                     </div>
                   </div>
 
-                  <dl className="space-y-3">
-                    <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
-                      <IconBox icon={Briefcase} cor="slate" />
-                      <div className="min-w-0">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-muted">Cargo</dt>
-                        <dd className="mt-0.5 text-sm font-semibold text-main">{colaborador.cargo}</dd>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
-                      <IconBox icon={Building2} cor="sky" />
-                      <div className="min-w-0">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-muted">Setor</dt>
-                        <dd className="mt-0.5 text-sm font-semibold text-main">{colaborador.nomeSetor}</dd>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
-                      <IconBox icon={Clock} cor="amber" />
-                      <div className="min-w-0">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-muted">Turno</dt>
-                        <dd className="mt-0.5 text-sm font-semibold text-main">{formatarTurno(colaborador.turno)}</dd>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
-                      <IconBox icon={Calendar} cor="emerald" />
-                      <div className="min-w-0">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-muted">
-                          Admissão &amp; Tempo de Casa
-                        </dt>
-                        <dd className="mt-0.5 text-sm font-semibold text-main tabular-nums">
-                          {formatarDataBr(colaborador.dataAdmissao)} ·{' '}
-                          {colaborador.diasDeCasaAtuais !== null
-                            ? formatarDias(colaborador.diasDeCasaAtuais)
-                            : 'Aguardando ASO'}
-                        </dd>
-                      </div>
-                    </div>
-                  </dl>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFechar()
-                      navigate(`/saude/prontuario/${colaborador.id}`)
-                    }}
-                    className="btn-action group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main hover:border-line-strong"
+                  {/* Abas da ficha: Histórico (padrão) | Dados Cadastrais */}
+                  <div
+                    role="tablist"
+                    aria-label="Seções da ficha do colaborador"
+                    className="inline-flex w-full items-center gap-1 rounded-full border border-line bg-subcard p-1"
                   >
-                    <FileHeart className="h-4 w-4 text-accent transition-transform duration-150 group-hover:scale-110" />
-                    Abrir Prontuário Digital de Saúde
-                  </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={abaFicha === 'HISTORICO'}
+                      onClick={() => setAbaFicha('HISTORICO')}
+                      className={`flex-1 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                        abaFicha === 'HISTORICO' ? 'bg-anchor text-anchor-text' : 'text-body hover:text-main'
+                      }`}
+                    >
+                      Histórico
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={abaFicha === 'CADASTRO'}
+                      onClick={() => setAbaFicha('CADASTRO')}
+                      className={`flex-1 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                        abaFicha === 'CADASTRO' ? 'bg-anchor text-anchor-text' : 'text-body hover:text-main'
+                      }`}
+                    >
+                      Dados Cadastrais
+                    </button>
+                  </div>
+
+                  {abaFicha === 'HISTORICO' ? (
+                    <TimelineColaborador colaboradorId={colaborador.id} onNavegar={onFechar} />
+                  ) : (
+                    <>
+                      <dl className="space-y-3">
+                        <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
+                          <IconBox icon={Briefcase} cor="slate" />
+                          <div className="min-w-0">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Cargo</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-main">{colaborador.cargo}</dd>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
+                          <IconBox icon={Building2} cor="sky" />
+                          <div className="min-w-0">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Setor</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-main">{colaborador.nomeSetor}</dd>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
+                          <IconBox icon={Clock} cor="amber" />
+                          <div className="min-w-0">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-muted">Turno</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-main">{formatarTurno(colaborador.turno)}</dd>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5">
+                          <IconBox icon={Calendar} cor="emerald" />
+                          <div className="min-w-0">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-muted">
+                              Admissão &amp; Tempo de Casa
+                            </dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-main tabular-nums">
+                              {formatarDataBr(colaborador.dataAdmissao)} ·{' '}
+                              {colaborador.diasDeCasaAtuais !== null
+                                ? formatarDias(colaborador.diasDeCasaAtuais)
+                                : 'Aguardando ASO'}
+                            </dd>
+                          </div>
+                        </div>
+                      </dl>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFechar()
+                          navigate(`/saude/prontuario/${colaborador.id}`)
+                        }}
+                        className="btn-action group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main hover:border-line-strong"
+                      >
+                        <FileHeart className="h-4 w-4 text-accent transition-transform duration-150 group-hover:scale-110" />
+                        Abrir Prontuário Digital de Saúde
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
