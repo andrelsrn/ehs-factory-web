@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ComponentType } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   HeartPulse,
   LayoutDashboard,
   Lightbulb,
+  LogOut,
   Menu,
   Moon,
   Sun,
@@ -16,6 +17,8 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { formatarDetalheUsuario, obterIniciais, useAuth } from '../contexts/auth'
+import type { PapelUsuario } from '../types/api'
 import { useTheme } from '../theme/theme'
 import { OrbisMark } from './ui/OrbisLogo'
 
@@ -23,20 +26,18 @@ interface ItemMenu {
   to: string
   label: string
   icon: ComponentType<{ className?: string }>
+  roles: PapelUsuario[]
 }
 
 const itens: ItemMenu[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/colaboradores', label: 'Colaboradores', icon: Users },
-  { to: '/epis', label: 'Controle de EPIs', icon: HardHat },
-  { to: '/acidentes', label: 'Acidentes', icon: AlertTriangle },
-  { to: '/seguranca/piramide', label: 'Pirâmide de Bird', icon: Triangle },
-  { to: '/kaizens', label: 'Kaizens', icon: Lightbulb },
-  { to: '/saude', label: 'Saúde Ocupacional', icon: HeartPulse },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['SEGURANCA', 'SAUDE', 'SUPERVISOR'] },
+  { to: '/colaboradores', label: 'Colaboradores', icon: Users, roles: ['SEGURANCA'] },
+  { to: '/epis', label: 'Controle de EPIs', icon: HardHat, roles: ['SEGURANCA'] },
+  { to: '/acidentes', label: 'Acidentes', icon: AlertTriangle, roles: ['SEGURANCA', 'SUPERVISOR'] },
+  { to: '/seguranca/piramide', label: 'Pirâmide de Bird', icon: Triangle, roles: ['SEGURANCA', 'SUPERVISOR'] },
+  { to: '/kaizens', label: 'Kaizens', icon: Lightbulb, roles: ['SEGURANCA'] },
+  { to: '/saude', label: 'Saúde Ocupacional', icon: HeartPulse, roles: ['SAUDE'] },
 ]
-
-// Usuário logado (placeholder até existir autenticação JWT)
-const USUARIO = { nome: 'André Silva', detalhe: 'Eng. Segurança', iniciais: 'AS' }
 
 function Rotulo({ aberto, children }: { aberto: boolean; children: string }) {
   return (
@@ -59,6 +60,18 @@ function Rotulo({ aberto, children }: { aberto: boolean; children: string }) {
 function SidebarDesktop() {
   const [aberto, setAberto] = useState(false)
   const { tema, definirTema } = useTheme()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const itensVisiveis = user ? itens.filter((i) => i.roles.includes(user.papel)) : []
+  const nomeUsuario = user?.nomeCompleto ?? 'Usuário'
+  const detalheUsuario = user ? formatarDetalheUsuario(user) : ''
+  const iniciaisUsuario = obterIniciais(nomeUsuario)
+
+  const sair = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   const btnTema = (valor: 'light' | 'dark', rotulo: string, Icone: typeof Sun) => (
     <button
@@ -119,7 +132,7 @@ function SidebarDesktop() {
             Monitoramento
           </p>
         )}
-        {itens.map(({ to, label, icon: Icone }) => (
+        {itensVisiveis.map(({ to, label, icon: Icone }) => (
           <NavLink
             key={to}
             to={to}
@@ -147,22 +160,44 @@ function SidebarDesktop() {
       </nav>
 
       {/* Rodapé: usuário logado */}
-      <div className="mt-auto border-t border-line pt-3">
+      <div className="mt-auto space-y-2 border-t border-line pt-3">
         <div
+          title={!aberto ? `${nomeUsuario} — ${detalheUsuario}` : undefined}
           className={`flex items-center gap-2.5 rounded-[14px] border border-line bg-subcard ${
             aberto ? 'justify-start px-2.5 py-2' : 'justify-center p-1.5'
           }`}
         >
           <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-accent/45 bg-brand text-xs font-bold text-white">
-            {USUARIO.iniciais}
+            {iniciaisUsuario}
           </div>
           {aberto && (
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-[13px] font-bold text-main">{USUARIO.nome}</p>
-              <p className="truncate text-[11px] text-muted">{USUARIO.detalhe}</p>
+              <p className="truncate text-[13px] font-bold text-main">{nomeUsuario}</p>
+              <p className="truncate text-[11px] text-muted">{detalheUsuario}</p>
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={sair}
+          title="Sair"
+          aria-label="Sair"
+          className={`btn-action group relative flex h-9 w-full items-center gap-2.5 rounded-[14px] border border-line bg-subcard px-2.5 text-[13px] font-semibold text-body hover:border-risk/30 hover:bg-risk-bg hover:text-risk ${
+            aberto ? 'justify-start' : 'justify-center'
+          }`}
+        >
+          <LogOut className="h-[16px] w-[16px] shrink-0" />
+          <Rotulo aberto={aberto}>Sair</Rotulo>
+          {!aberto && (
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-full z-50 ml-3 translate-x-1 whitespace-nowrap rounded-xl border border-slate-700/80 bg-[#0B1220] px-3 py-1.5 text-xs font-semibold text-[#F1F5F9] opacity-0 shadow-lg transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+            >
+              Sair
+            </span>
+          )}
+        </button>
       </div>
     </motion.aside>
   )
@@ -171,6 +206,19 @@ function SidebarDesktop() {
 function MenuMobileOverlay() {
   const [aberto, setAberto] = useState(false)
   const { tema, definirTema } = useTheme()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const itensVisiveis = user ? itens.filter((i) => i.roles.includes(user.papel)) : []
+  const nomeUsuario = user?.nomeCompleto ?? 'Usuário'
+  const detalheUsuario = user ? formatarDetalheUsuario(user) : ''
+  const iniciaisUsuario = obterIniciais(nomeUsuario)
+
+  const sair = () => {
+    setAberto(false)
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     if (!aberto) return
@@ -226,10 +274,10 @@ function MenuMobileOverlay() {
             {tema === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
           <div
-            title={`${USUARIO.nome} — ${USUARIO.detalhe}`}
+            title={`${nomeUsuario} — ${detalheUsuario}`}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/45 bg-brand text-xs font-bold text-white"
           >
-            {USUARIO.iniciais}
+            {iniciaisUsuario}
           </div>
         </div>
       </header>
@@ -299,7 +347,7 @@ function MenuMobileOverlay() {
                 <p className="px-2.5 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-[0.09em] text-muted">
                   Monitoramento
                 </p>
-                {itens.map(({ to, label, icon: Icone }) => (
+                {itensVisiveis.map(({ to, label, icon: Icone }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -319,16 +367,24 @@ function MenuMobileOverlay() {
               </nav>
 
               {/* Rodapé: usuário logado */}
-              <div className="mt-auto border-t border-line pt-3">
+              <div className="mt-auto space-y-2 border-t border-line pt-3">
                 <div className="flex items-center gap-2.5 rounded-[14px] border border-line bg-subcard px-2.5 py-2">
                   <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-accent/45 bg-brand text-xs font-bold text-white">
-                    {USUARIO.iniciais}
+                    {iniciaisUsuario}
                   </div>
                   <div className="min-w-0 leading-tight">
-                    <p className="truncate text-[13px] font-bold text-main">{USUARIO.nome}</p>
-                    <p className="truncate text-[11px] text-muted">{USUARIO.detalhe}</p>
+                    <p className="truncate text-[13px] font-bold text-main">{nomeUsuario}</p>
+                    <p className="truncate text-[11px] text-muted">{detalheUsuario}</p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={sair}
+                  className="btn-action flex h-9 w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-subcard px-3 text-[13px] font-semibold text-body hover:border-risk/30 hover:bg-risk-bg hover:text-risk"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>Sair</span>
+                </button>
               </div>
             </motion.aside>
           </div>

@@ -15,7 +15,6 @@ import {
   Search,
   ShieldAlert,
   Stethoscope,
-  Unlock,
   UserCheck,
   X,
 } from 'lucide-react'
@@ -127,14 +126,13 @@ export default function SaudeOcupacional() {
   )
   const [erroColab, setErroColab] = useState<string | null>(null)
 
-  // Estado: Afastamentos & LGPD
-  const [visaoMedica, setVisaoMedica] = useState(false)
+  // Estado: Afastamentos & LGPD (mascaramento automático via JWT no backend)
   const [afastamentos, setAfastamentos] = useState<Afastamento[]>(() => {
-    const cached = peekCache<Afastamento[]>(cacheKeyAfastamentos(false))
+    const cached = peekCache<Afastamento[]>(cacheKeyAfastamentos())
     return cached ? [...cached].sort((a, b) => (b.dataInicio ?? '').localeCompare(a.dataInicio ?? '')) : []
   })
   const [carregandoAfastamentos, setCarregandoAfastamentos] = useState<boolean>(
-    () => peekCache<Afastamento[]>(cacheKeyAfastamentos(false)) === null
+    () => peekCache<Afastamento[]>(cacheKeyAfastamentos()) === null
   )
   const [erroAfastamentos, setErroAfastamentos] = useState<string | null>(null)
 
@@ -211,12 +209,12 @@ export default function SaudeOcupacional() {
     }
   }, [])
 
-  const carregarAfastamentos = useCallback(async (exibirCid: boolean, forcar = false) => {
-    const temCache = !forcar && peekCache<Afastamento[]>(cacheKeyAfastamentos(exibirCid)) !== null
+  const carregarAfastamentos = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<Afastamento[]>(cacheKeyAfastamentos()) !== null
     if (!temCache) setCarregandoAfastamentos(true)
     setErroAfastamentos(null)
     try {
-      const lista = await getAfastamentos(exibirCid, forcar)
+      const lista = await getAfastamentos(forcar)
       const ordenada = [...lista].sort((a, b) => (b.dataInicio ?? '').localeCompare(a.dataInicio ?? ''))
       setAfastamentos(ordenada)
     } catch (e) {
@@ -230,11 +228,8 @@ export default function SaudeOcupacional() {
     void carregarEquipe()
     void carregarConsultas()
     void carregarColaboradores()
-  }, [carregarEquipe, carregarConsultas, carregarColaboradores])
-
-  useEffect(() => {
-    void carregarAfastamentos(visaoMedica)
-  }, [visaoMedica, carregarAfastamentos])
+    void carregarAfastamentos()
+  }, [carregarEquipe, carregarConsultas, carregarColaboradores, carregarAfastamentos])
 
   useEffect(() => {
     if (!toast) return
@@ -1216,7 +1211,7 @@ export default function SaudeOcupacional() {
                 )}
               </div>
 
-              {/* Ação Novo afastamento + Filtro INSS + Toggle LGPD — Visão Médica */}
+              {/* Ação Novo afastamento + Filtro INSS */}
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
@@ -1245,33 +1240,6 @@ export default function SaudeOcupacional() {
                 >
                   <ShieldAlert className="h-3.5 w-3.5" />
                   <span>Somente INSS (&gt; 15 dias)</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={visaoMedica}
-                  onClick={() => setVisaoMedica((v) => !v)}
-                  className={`btn-action inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold ${visaoMedica
-                      ? 'border-accent/40 bg-accent/10 text-main'
-                      : 'border-line bg-subcard text-body hover:border-line-strong hover:text-main'
-                    }`}
-                >
-                  {visaoMedica ? (
-                    <Unlock className="h-3.5 w-3.5 text-accent" />
-                  ) : (
-                    <Lock className="h-3.5 w-3.5 text-muted" />
-                  )}
-                  <span>Visão Médica (exibir CID-10)</span>
-                  <span
-                    className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${visaoMedica ? 'bg-accent' : 'bg-line-strong'
-                      }`}
-                  >
-                    <span
-                      className={`h-3 w-3 rounded-full bg-white transition-transform ${visaoMedica ? 'translate-x-3' : 'translate-x-0'
-                        }`}
-                    />
-                  </span>
                 </button>
               </div>
             </div>
@@ -1310,7 +1278,7 @@ export default function SaudeOcupacional() {
               <span>{erroAfastamentos}</span>
               <button
                 type="button"
-                onClick={() => void carregarAfastamentos(visaoMedica, true)}
+                onClick={() => void carregarAfastamentos(true)}
                 className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -1387,7 +1355,7 @@ export default function SaudeOcupacional() {
 
                   {!carregandoAfastamentos &&
                     afastamentosFiltrados.map((af) => {
-                      const restritoLgpd = af.codigoCid10 === 'RESTRITO_LGPD' || (!visaoMedica && Boolean(af.codigoCid10))
+                      const restritoLgpd = af.codigoCid10 === 'RESTRITO_LGPD'
                       const situacao = avaliarSituacaoAfastamento(af)
                       return (
                         <tr
@@ -1647,10 +1615,8 @@ export default function SaudeOcupacional() {
         onFechar={() => setModalAfastamentoAberto(false)}
         onSucesso={(af) => {
           const diasTexto = formatarDias(af.totalDias)
-          const itemLista: Afastamento =
-            !visaoMedica && af.codigoCid10 ? { ...af, codigoCid10: 'RESTRITO_LGPD' } : af
           setAfastamentos((prev) =>
-            [itemLista, ...prev.filter((item) => item.id !== af.id)].sort((a, b) =>
+            [af, ...prev.filter((item) => item.id !== af.id)].sort((a, b) =>
               (b.dataInicio ?? '').localeCompare(a.dataInicio ?? '')
             )
           )
@@ -1659,7 +1625,7 @@ export default function SaudeOcupacional() {
               ? `Afastamento de ${af.nomeColaborador} registrado (${diasTexto} · Encaminhamento INSS).`
               : `Afastamento de ${af.nomeColaborador} registrado (${diasTexto}).`
           )
-          void carregarAfastamentos(visaoMedica)
+          void carregarAfastamentos(true)
           void carregarColaboradores()
         }}
       />

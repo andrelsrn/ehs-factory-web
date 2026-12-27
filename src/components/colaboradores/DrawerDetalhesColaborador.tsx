@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Briefcase, Building2, Calendar, Clock, FileHeart, Hash, Pencil, RefreshCw, User, X } from 'lucide-react'
 import { getColaboradorPorId, getErrorMessage } from '../../services/api'
 import type { Colaborador, StatusColaborador } from '../../services/api'
+import { useAuth } from '../../contexts/auth'
 import { Badge } from '../ui/Badge'
 import { IconBox } from '../ui/IconBox'
 import { Skeleton } from '../ui/Skeleton'
@@ -30,6 +31,7 @@ export function DrawerDetalhesColaborador({
   onEditar,
 }: DrawerDetalhesColaboradorProps) {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [abaFicha, setAbaFicha] = useState<'HISTORICO' | 'CADASTRO'>('HISTORICO')
   const [colaborador, setColaborador] = useState<Colaborador | null>(null)
   const [carregando, setCarregando] = useState(false)
@@ -225,17 +227,19 @@ export function DrawerDetalhesColaborador({
                         </div>
                       </dl>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onFechar()
-                          navigate(`/saude/prontuario/${colaborador.id}`)
-                        }}
-                        className="btn-action group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main hover:border-line-strong"
-                      >
-                        <FileHeart className="h-4 w-4 text-accent transition-transform duration-150 group-hover:scale-110" />
-                        Abrir Prontuário Digital de Saúde
-                      </button>
+                      {user?.papel === 'SAUDE' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onFechar()
+                            navigate(`/saude/prontuario/${colaborador.id}`)
+                          }}
+                          className="btn-action group inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-subcard px-4 py-3 text-xs font-bold text-main hover:border-line-strong"
+                        >
+                          <FileHeart className="h-4 w-4 text-accent transition-transform duration-150 group-hover:scale-110" />
+                          Abrir Prontuário Digital de Saúde
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

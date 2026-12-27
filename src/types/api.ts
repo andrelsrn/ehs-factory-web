@@ -1,6 +1,27 @@
 // Interfaces espelhando os contratos da API EHS (/api/v1).
 // Enums são uniões de string (tsconfig usa erasableSyntaxOnly).
 
+// ---------- Autenticação ----------
+export type PapelUsuario = 'SEGURANCA' | 'SAUDE' | 'SUPERVISOR'
+
+export interface UsuarioAutenticado {
+  id: string
+  nomeCompleto: string
+  email: string
+  papel: PapelUsuario
+  setorId: string | null
+  nomeSetor: string | null
+}
+
+export interface LoginRequest {
+  email: string
+  senha: string
+}
+
+export interface LoginResponse extends UsuarioAutenticado {
+  token: string
+}
+
 export interface Page<T> {
   content: T[]
   totalElements?: number

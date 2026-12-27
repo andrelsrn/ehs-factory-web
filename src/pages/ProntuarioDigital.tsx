@@ -128,7 +128,7 @@ export default function ProntuarioDigital() {
     void getConsultas()
       .then(setConsultas)
       .catch(() => {})
-    void getAfastamentos(false)
+    void getAfastamentos()
       .then(setAfastamentos)
       .catch(() => {})
   }, [])

@@ -63,7 +63,7 @@ export default function Colaboradores() {
     () => peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL }))?.content ?? []
   )
   const [afastamentos, setAfastamentos] = useState<Afastamento[]>(
-    () => peekCache<Afastamento[]>(cacheKeyAfastamentos(false)) ?? []
+    () => peekCache<Afastamento[]>(cacheKeyAfastamentos()) ?? []
   )
   const [setores, setSetores] = useState<Setor[]>(() => peekCache<Setor[]>(cacheKeySetores()) ?? [])
   const [pagina, setPagina] = useState(0)
@@ -95,7 +95,7 @@ export default function Colaboradores() {
     try {
       const [primeira, listaAfastamentos] = await Promise.all([
         getColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL }, forcar),
-        getAfastamentos(false, forcar).catch(() => [] as Afastamento[]),
+        getAfastamentos(forcar).catch(() => [] as Afastamento[]),
       ])
       let acumulado = [...(primeira.content ?? [])]
       const paginasRestantes = (primeira.totalPages ?? 1) - 1

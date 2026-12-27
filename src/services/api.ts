@@ -24,6 +24,8 @@ import type {
   Kaizen,
   KaizenAvaliacaoRequest,
   KaizenRequest,
+  LoginRequest,
+  LoginResponse,
   MembroEquipeMedica,
   MembroEquipeMedicaRequest,
   Observacao,
@@ -43,20 +45,55 @@ import type {
 export * from '../types/api'
 export { invalidarCache, peekCache }
 
+export const ORBIS_TOKEN_KEY = 'orbis_token'
+export const ORBIS_USER_KEY = 'orbis_user'
+export const ORBIS_UNAUTHORIZED_EVENT = 'orbis:unauthorized'
+
+export function limparSessaoLocal(): void {
+  localStorage.removeItem(ORBIS_TOKEN_KEY)
+  localStorage.removeItem(ORBIS_USER_KEY)
+  localStorage.removeItem('token')
+  invalidarCache()
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1',
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Preparado para JWT: quando houver login, basta gravar o token em localStorage.
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem(ORBIS_TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (isAxiosError(error) && error.response?.status === 401) {
+      const url = error.config?.url ?? ''
+      const isLoginRequest = url.includes('/auth/login')
+      if (!isLoginRequest) {
+        const path = window.location.pathname
+        if (path !== '/login' && !path.startsWith('/reportar')) {
+          limparSessaoLocal()
+          window.dispatchEvent(new Event(ORBIS_UNAUTHORIZED_EVENT))
+          window.location.assign('/login')
+        }
+      }
+    }
+    return Promise.reject(error)
+  }
+)
+
+// ---------- Autenticação ----------
+export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
+  const { data } = await api.post<LoginResponse>('/auth/login', payload)
+  return data
+}
 
 /** Extrai uma mensagem amigável do ProblemDetail (campo `detail`). */
 export function getErrorMessage(error: unknown): string {
@@ -95,7 +132,7 @@ export const cacheKeyKaizens = () => 'kaizens'
 export const cacheKeyObservacoes = () => 'observacoes'
 export const cacheKeyEquipeMedica = () => 'saude:equipe'
 export const cacheKeyConsultas = () => 'saude:consultas'
-export const cacheKeyAfastamentos = (visaoMedica = false) => `saude:afastamentos:${visaoMedica}`
+export const cacheKeyAfastamentos = () => 'saude:afastamentos'
 
 // ---------- Dashboard ----------
 export async function getDashboard(
@@ -337,13 +374,11 @@ export async function concluirConsulta(
   return data
 }
 
-export async function getAfastamentos(visaoMedica = false, forcar = false): Promise<Afastamento[]> {
+export async function getAfastamentos(forcar = false): Promise<Afastamento[]> {
   return fetchComCache(
-    cacheKeyAfastamentos(visaoMedica),
+    cacheKeyAfastamentos(),
     async () => {
-      const { data } = await api.get<Afastamento[]>('/saude/afastamentos', {
-        params: { visaoMedica },
-      })
+      const { data } = await api.get<Afastamento[]>('/saude/afastamentos')
       return data
     },
     { forcar }
@@ -352,7 +387,7 @@ export async function getAfastamentos(visaoMedica = false, forcar = false): Prom
 
 export async function criarAfastamento(payload: AfastamentoRequest): Promise<Afastamento> {
   const { data } = await api.post<Afastamento>('/saude/afastamentos', payload)
-  invalidarCache('saude:afastamentos:', 'colaboradores:', 'dashboard:')
+  invalidarCache('saude:afastamentos', 'colaboradores:', 'dashboard:')
   return data
 }
 

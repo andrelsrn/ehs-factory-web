@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { isAxiosError } from 'axios'
 import { motion } from 'framer-motion'
 import {
   AlertTriangle,
@@ -73,6 +74,7 @@ import { IconBox } from '../components/ui/IconBox'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ChartTooltip } from '../components/ui/ChartTooltip'
+import { podeAcessarRota, useAuth } from '../contexts/auth'
 import { CORES_GRAFICO, useTheme } from '../theme/theme'
 
 function saudacao(): string {
@@ -262,9 +264,15 @@ function montarKpis(
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { tema } = useTheme()
   const cores = CORES_GRAFICO[tema]
   const eixo = { fontSize: 12, fill: cores.eixo }
+
+  const primeiroNome = user?.nomeCompleto.trim().split(/\s+/)[0] || 'Usuário'
+  const podeVerSaude = podeAcessarRota(user?.papel, '/saude')
+  const podeVerAcidentes = podeAcessarRota(user?.papel, '/acidentes')
+  const podeVerKaizens = podeAcessarRota(user?.papel, '/kaizens')
 
   // Estado principal (/api/v1/dashboard) + Kaizens para cálculo REBA unificado (com cache)
   const [dataInicio, setDataInicio] = useState('')
@@ -289,6 +297,7 @@ export default function Dashboard() {
     () => peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) === null
   )
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
+  const [agendaRestrita, setAgendaRestrita] = useState(false)
 
   const carregarDashboard = useCallback(async (inicio: string, fim: string, forcar = false) => {
     const filtros = { dataInicio: inicio, dataFim: fim }
@@ -297,7 +306,7 @@ export default function Dashboard() {
     setErro(null)
     const [resDash, resKaizens] = await Promise.allSettled([
       getDashboard(filtros, forcar),
-      getKaizens(forcar),
+      podeVerKaizens ? getKaizens(forcar) : Promise.resolve(null),
     ])
 
     if (resDash.status === 'fulfilled') {
@@ -306,21 +315,29 @@ export default function Dashboard() {
       setErro(getErrorMessage(resDash.reason))
     }
 
-    if (resKaizens.status === 'fulfilled') {
+    if (resKaizens.status === 'fulfilled' && resKaizens.value !== null) {
       setKaizensLista(resKaizens.value)
+    } else if (!podeVerKaizens) {
+      setKaizensLista(null)
     }
 
     setCarregando(false)
-  }, [])
+  }, [podeVerKaizens])
 
   const carregarAgenda = useCallback(async (forcar = false) => {
     const temCache = !forcar && peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) !== null
     if (!temCache) setCarregandoConsultas(true)
     setErroConsultas(null)
+    setAgendaRestrita(false)
     try {
       setConsultas(await getConsultas(forcar))
     } catch (e) {
-      setErroConsultas(getErrorMessage(e))
+      if (isAxiosError(e) && e.response?.status === 403) {
+        setAgendaRestrita(true)
+        setConsultas([])
+      } else {
+        setErroConsultas(getErrorMessage(e))
+      }
     } finally {
       setCarregandoConsultas(false)
     }
@@ -431,7 +448,7 @@ export default function Dashboard() {
       {/* ==================== HEADER ==================== */}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">{`${saudacao().trim()}, André`}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">{`${saudacao().trim()}, ${primeiroNome}`}</h1>
           <p className="mt-0.5 text-sm text-body">
             Telemetria 360° de segurança, saúde ocupacional, conformidade NR-06 e melhoria contínua.
           </p>
@@ -501,20 +518,28 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Bloco Hero (xl:col-span-4) — Dias Sem Acidentes com Afastamento */}
         <motion.div
-          whileHover={{ y: -4 }}
-          whileTap={{ scale: 0.99 }}
+          whileHover={podeVerAcidentes ? { y: -4 } : undefined}
+          whileTap={podeVerAcidentes ? { scale: 0.99 } : undefined}
           transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-          role="button"
-          tabIndex={0}
-          onClick={() => navigate('/acidentes?tipo=WITH_LEAVE')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              navigate('/acidentes?tipo=WITH_LEAVE')
-            }
-          }}
+          role={podeVerAcidentes ? 'button' : undefined}
+          tabIndex={podeVerAcidentes ? 0 : undefined}
+          onClick={podeVerAcidentes ? () => navigate('/acidentes?tipo=WITH_LEAVE') : undefined}
+          onKeyDown={
+            podeVerAcidentes
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    navigate('/acidentes?tipo=WITH_LEAVE')
+                  }
+                }
+              : undefined
+          }
           style={{ background: 'linear-gradient(145deg, #0B2545 0%, #0F3460 100%)' }}
-          className="group relative flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-[26px] border border-[#10B981]/35 p-[22px] shadow-[0_10px_28px_rgba(11,37,69,0.2)] outline-none transition-shadow hover:border-[#38BDF8]/60 hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent xl:col-span-4"
+          className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[26px] border border-[#10B981]/35 p-[22px] shadow-[0_10px_28px_rgba(11,37,69,0.2)] outline-none transition-shadow xl:col-span-4 ${
+            podeVerAcidentes
+              ? 'cursor-pointer hover:border-[#38BDF8]/60 hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent'
+              : ''
+          }`}
         >
           <div
             aria-hidden="true"
@@ -575,15 +600,23 @@ export default function Dashboard() {
               </>
             ) : (
               <>
-                <Link
-                  to="/saude?aba=CONSULTAS&status=SCHEDULED"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
-                >
-                  <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
-                  <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
-                  <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
-                </Link>
+                {podeVerSaude ? (
+                  <Link
+                    to="/saude?aba=CONSULTAS&status=SCHEDULED"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition-colors hover:border-[#38BDF8]/50 hover:bg-[#38BDF8]/20"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
+                    <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
+                    <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
+                  </Link>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white">
+                    <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
+                    <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
+                    <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
+                  </span>
+                )}
 
                 <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-sky-100/85 tabular-nums">
                   Razão QA/ACD:{' '}
@@ -618,45 +651,50 @@ export default function Dashboard() {
 
           {!carregando &&
             dados &&
-            kpis.map((kpi) => (
-              <Card
-                key={kpi.titulo}
-                onClick={() => navigate(kpi.destino)}
-                ariaLabel={`${kpi.titulo} — abrir listagem filtrada`}
-                className="group flex h-full min-w-0 flex-col justify-between p-[18px]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <IconBox icon={kpi.icon} cor={kpi.cor} />
-                  <div className="flex items-center gap-2">
-                    {kpi.comparativo && (
-                      <Badge tom={kpi.comparativo.tom}>
-                        <span className="font-mono tabular-nums">{kpi.comparativo.texto}</span>
-                      </Badge>
-                    )}
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <p className="text-[12.5px] font-semibold text-body">{kpi.titulo}</p>
-                  <p className="mt-1 font-mono text-[30px] font-bold tracking-tight text-main tabular-nums">
-                    {formatarNumero(kpi.valor)}
-                  </p>
-                </div>
-
-                <p
-                  className={`mt-1.5 text-xs tabular-nums ${
-                    kpi.subtituloTom === 'risco'
-                      ? 'font-semibold text-risk'
-                      : kpi.subtituloTom === 'sucesso'
-                        ? 'font-semibold text-success'
-                        : 'text-muted'
-                  }`}
+            kpis.map((kpi) => {
+              const podeNavegar = podeAcessarRota(user?.papel, kpi.destino)
+              return (
+                <Card
+                  key={kpi.titulo}
+                  onClick={podeNavegar ? () => navigate(kpi.destino) : undefined}
+                  ariaLabel={podeNavegar ? `${kpi.titulo} — abrir listagem filtrada` : undefined}
+                  className="group flex h-full min-w-0 flex-col justify-between p-[18px]"
                 >
-                  {kpi.subtitulo}
-                </p>
-              </Card>
-            ))}
+                  <div className="flex items-start justify-between gap-2">
+                    <IconBox icon={kpi.icon} cor={kpi.cor} />
+                    <div className="flex items-center gap-2">
+                      {kpi.comparativo && (
+                        <Badge tom={kpi.comparativo.tom}>
+                          <span className="font-mono tabular-nums">{kpi.comparativo.texto}</span>
+                        </Badge>
+                      )}
+                      {podeNavegar && (
+                        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    <p className="text-[12.5px] font-semibold text-body">{kpi.titulo}</p>
+                    <p className="mt-1 font-mono text-[30px] font-bold tracking-tight text-main tabular-nums">
+                      {formatarNumero(kpi.valor)}
+                    </p>
+                  </div>
+
+                  <p
+                    className={`mt-1.5 text-xs tabular-nums ${
+                      kpi.subtituloTom === 'risco'
+                        ? 'font-semibold text-risk'
+                        : kpi.subtituloTom === 'sucesso'
+                          ? 'font-semibold text-success'
+                          : 'text-muted'
+                    }`}
+                  >
+                    {kpi.subtitulo}
+                  </p>
+                </Card>
+              )
+            })}
         </div>
       </div>
 
@@ -757,6 +795,16 @@ export default function Dashboard() {
               <Skeleton className="h-16 w-full rounded-2xl" />
               <Skeleton className="h-16 w-full rounded-2xl" />
             </div>
+          ) : agendaRestrita ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+              <Stethoscope className="h-8 w-8 text-accent opacity-70" />
+              <p className="font-mono text-2xl font-bold text-main tabular-nums">
+                {formatarNumero(resumoOp?.atendimentosHoje ?? 0)}
+              </p>
+              <p className="text-xs font-medium text-muted">
+                Detalhes da agenda clínica são restritos à equipe de Saúde (LGPD).
+              </p>
+            </div>
           ) : erroConsultas ? (
             <div className="rounded-2xl border border-risk/25 bg-risk-bg p-3.5 text-xs text-risk">
               <p className="font-semibold">{erroConsultas}</p>
@@ -773,12 +821,14 @@ export default function Dashboard() {
             <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-8 text-center">
               <Stethoscope className="h-8 w-8 text-muted opacity-45" />
               <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
-              <Link
-                to="/saude"
-                className="btn-action inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
-              >
-                Ir para Saúde Ocupacional
-              </Link>
+              {podeVerSaude && (
+                <Link
+                  to="/saude"
+                  className="btn-action inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                >
+                  Ir para Saúde Ocupacional
+                </Link>
+              )}
             </div>
           ) : (
             <div className="flex flex-1 flex-col justify-between gap-3">
@@ -817,25 +867,29 @@ export default function Dashboard() {
                         )}
                       </div>
 
-                      <div className="mt-2.5 flex justify-end border-t border-line pt-2">
-                        <Link
-                          to={`/saude/prontuario/${consulta.colaboradorId}`}
-                          className="btn-table-action group inline-flex items-center gap-1 rounded-full border border-line bg-card px-3 py-1 text-xs font-bold text-accent"
-                        >
-                          <FileHeart className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
-                          Prontuário
-                        </Link>
-                      </div>
+                      {podeVerSaude && (
+                        <div className="mt-2.5 flex justify-end border-t border-line pt-2">
+                          <Link
+                            to={`/saude/prontuario/${consulta.colaboradorId}`}
+                            className="btn-table-action group inline-flex items-center gap-1 rounded-full border border-line bg-card px-3 py-1 text-xs font-bold text-accent"
+                          >
+                            <FileHeart className="h-3.5 w-3.5 transition-transform duration-150 group-hover:scale-110" />
+                            Prontuário
+                          </Link>
+                        </div>
+                      )}
                     </li>
                   )
                 })}
               </ul>
 
-              <div className="border-t border-line pt-2.5 text-right">
-                <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
-                  Ver agenda completa →
-                </Link>
-              </div>
+              {podeVerSaude && (
+                <div className="border-t border-line pt-2.5 text-right">
+                  <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
+                    Ver agenda completa →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
         </Card>

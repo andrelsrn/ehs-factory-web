@@ -7,6 +7,10 @@ description: Contratos REST, DTOs, enums e regras de negócio do backend Spring 
 
 Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com o backend:
 
+## 0. Autenticação (`/auth`)
+- `POST /auth/login` -> `{ email, senha }` -> `{ token, id, nomeCompleto, email, papel, setorId, nomeSetor }`
+- Enum `PapelUsuario`: `SEGURANCA` | `SAUDE` | `SUPERVISOR`
+
 ## 1. RH (`/setores` e `/colaboradores`)
 - `GET /setores` -> `Array<{ id: string, nome: string, grauRisco: number, ativo: boolean }>`
 - `GET /colaboradores` -> Paginado (`content`: `Array<{ id, matricula, nomeCompleto, dataAdmissao, diasDeCasaAtuais, cargo, turno, setorId, nomeSetor, status }>`)
@@ -46,7 +50,7 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 - `POST /saude/consultas` -> `{ colaboradorId, medicoId, tipoConsulta, agendadaPara (YYYY-MM-DDTHH:mm:ss futura) }` (`ASO_ADMISSION` | `ASO_PERIODIC` | `ASO_RETURN` | `ASO_DISMISSAL` | `SPECIALTY_CONSULT`)
 - `PATCH /saude/consultas/{id}/concluir` -> `{ resultadoAso, anotacoesClinicas? }` (`FIT` | `UNFIT` | `FIT_WITH_RESTRICTIONS`)
 - `POST /saude/afastamentos` -> `{ colaboradorId, acidenteId?, dataInicio, dataFim, codigoCid10? }`
-- `GET /saude/afastamentos?visaoMedica=boolean` -> `Array<{ id, colaboradorId, nomeColaborador, setorColaborador, acidenteId, dataInicio, dataFim, totalDias, codigoCid10, encaminhamentoInss }>` (quando `visaoMedica=false`, `codigoCid10` vem como `"RESTRITO_LGPD"`).
+- `GET /saude/afastamentos` -> `Array<{ id, colaboradorId, nomeColaborador, setorColaborador, acidenteId, dataInicio, dataFim, totalDias, codigoCid10, encaminhamentoInss }>` (o backend mascara ou libera `codigoCid10` automaticamente conforme o papel JWT; quando restrito, `codigoCid10` vem como `"RESTRITO_LGPD"`).
 - `POST /saude/candidatos` -> `{ nomeCompleto, cpf, cargo, turno, setorId, dataAdmissaoPrevista?, medicoId?, agendadaPara? }` -> retorna `ProntuarioCompletoResponse` (`status: PRE_ADMISSION`, `matricula: null`).
 - `GET /saude/prontuarios/{colaboradorId}?especialidade={opcional}&exibirSigilo={true|false}` -> `{ prontuarioId, colaboradorId, nomeCompleto, matricula, cargo, nomeSetor, status, alergias, tipoSanguineo, contatoEmergencia, entradas }`.
 - `PUT /saude/prontuarios/{colaboradorId}` -> `{ alergias, tipoSanguineo, contatoEmergencia }`.

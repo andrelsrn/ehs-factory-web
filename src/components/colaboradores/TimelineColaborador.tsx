@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { isAxiosError } from 'axios'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -26,6 +27,7 @@ import type {
   EntregaEpi,
   ProntuarioCompleto,
 } from '../../services/api'
+import { podeAcessarRota, useAuth } from '../../contexts/auth'
 import { Skeleton } from '../ui/Skeleton'
 import {
   GRAVIDADE_ACIDENTE_LABEL,
@@ -275,6 +277,8 @@ export function TimelineColaborador({
   onTotalEventosChange,
 }: TimelineColaboradorProps) {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const podeVerSaude = podeAcessarRota(user?.papel, '/saude')
   const [filtro, setFiltro] = useState<FiltroGrupoTimeline>('TUDO')
   const [expandidoId, setExpandidoId] = useState<string | null>(null)
 
@@ -294,55 +298,63 @@ export function TimelineColaborador({
       setCarregando(true)
       setFontesComErro([])
 
+      const deveBuscarProntuario = !usarProntuarioExterno && podeVerSaude
       const [resAcidentes, resAfastamentos, resConsultas, resEpis, resProntuario] =
         await Promise.allSettled([
           getAcidentes(forcar),
-          getAfastamentos(false, forcar),
+          getAfastamentos(forcar),
           getConsultas(forcar),
           getEntregasEpiVencendo(365, forcar),
           usarProntuarioExterno
             ? Promise.resolve(prontuarioExterno ?? null)
-            : getProntuario(colaboradorId, { exibirSigilo: false }),
+            : deveBuscarProntuario
+              ? getProntuario(colaboradorId, { exibirSigilo: false })
+              : Promise.resolve(null),
         ])
+
+      const isForbidden = (motivo: unknown) =>
+        isAxiosError(motivo) && motivo.response?.status === 403
 
       const falhas: string[] = []
 
       if (resAcidentes.status === 'fulfilled') {
         setAcidentes(resAcidentes.value.filter((a) => a.colaboradorId === colaboradorId))
-      } else {
+      } else if (!isForbidden(resAcidentes.reason)) {
         falhas.push('Acidentes')
       }
 
       if (resAfastamentos.status === 'fulfilled') {
         setAfastamentos(resAfastamentos.value.filter((a) => a.colaboradorId === colaboradorId))
-      } else {
+      } else if (!isForbidden(resAfastamentos.reason)) {
         falhas.push('Afastamentos')
       }
 
       if (resConsultas.status === 'fulfilled') {
         setConsultas(resConsultas.value.filter((c) => c.colaboradorId === colaboradorId))
-      } else {
+      } else if (!isForbidden(resConsultas.reason)) {
         falhas.push('Consultas / ASOs')
       }
 
       if (resEpis.status === 'fulfilled') {
         setEntregasEpi(resEpis.value.filter((e) => e.colaboradorId === colaboradorId))
-      } else {
+      } else if (!isForbidden(resEpis.reason)) {
         falhas.push('Entregas de EPI')
       }
 
-      if (!usarProntuarioExterno) {
+      if (deveBuscarProntuario) {
         if (resProntuario.status === 'fulfilled') {
           setProntuarioLocal(resProntuario.value)
-        } else {
+        } else if (!isForbidden(resProntuario.reason)) {
           falhas.push('Prontuário')
         }
+      } else if (!usarProntuarioExterno) {
+        setProntuarioLocal(null)
       }
 
       setFontesComErro(falhas)
       setCarregando(false)
     },
-    [colaboradorId, usarProntuarioExterno, prontuarioExterno]
+    [colaboradorId, usarProntuarioExterno, prontuarioExterno, podeVerSaude]
   )
 
   useEffect(() => {
@@ -565,7 +577,7 @@ export function TimelineColaborador({
                           ))}
                         </dl>
 
-                        {evento.linkDetalhe && (
+                        {evento.linkDetalhe && podeAcessarRota(user?.papel, evento.linkDetalhe) && (
                           <div className="flex justify-end">
                             <button
                               type="button"
