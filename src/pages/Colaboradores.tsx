@@ -16,8 +16,17 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { getColaboradores, getErrorMessage, getSetores } from '../services/api'
-import type { Colaborador, Setor, StatusColaborador } from '../services/api'
+import {
+  cacheKeyAfastamentos,
+  cacheKeyColaboradores,
+  cacheKeySetores,
+  getAfastamentos,
+  getColaboradores,
+  getErrorMessage,
+  getSetores,
+  peekCache,
+} from '../services/api'
+import type { Afastamento, Colaborador, Page, Setor, StatusColaborador } from '../services/api'
 import { Badge } from '../components/ui/Badge'
 import { Card, SeloFiltroAtivo } from '../components/ui/Card'
 import { rolarParaSecao } from '../utils/scroll'
@@ -30,7 +39,9 @@ import { DrawerDetalhesColaborador } from '../components/colaboradores/DrawerDet
 import {
   STATUS_COLABORADOR_LABEL,
   STATUS_COLABORADOR_TOM,
+  derivarStatusColaborador,
   formatarDataBr,
+  formatarTurno,
 } from '../utils/colaboradores'
 import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
@@ -48,11 +59,18 @@ export default function Colaboradores() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabelaRef = useRef<HTMLDivElement | null>(null)
 
-  const [todosColaboradores, setTodosColaboradores] = useState<Colaborador[]>([])
-  const [setores, setSetores] = useState<Setor[]>([])
+  const [todosColaboradores, setTodosColaboradores] = useState<Colaborador[]>(
+    () => peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL }))?.content ?? []
+  )
+  const [afastamentos, setAfastamentos] = useState<Afastamento[]>(
+    () => peekCache<Afastamento[]>(cacheKeyAfastamentos(false)) ?? []
+  )
+  const [setores, setSetores] = useState<Setor[]>(() => peekCache<Setor[]>(cacheKeySetores()) ?? [])
   const [pagina, setPagina] = useState(0)
 
-  const [carregando, setCarregando] = useState(true)
+  const [carregando, setCarregando] = useState<boolean>(
+    () => peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL })) === null
+  )
   const [erro, setErro] = useState<string | null>(null)
 
   // Filtros globais sobre toda a base em cache no cliente (inicializados via URL)
@@ -69,17 +87,22 @@ export default function Colaboradores() {
   const [detalheId, setDetalheId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarBaseCompleta = useCallback(async () => {
-    setCarregando(true)
+  const carregarBaseCompleta = useCallback(async (forcar = false) => {
+    const temCache =
+      !forcar && peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL })) !== null
+    if (!temCache) setCarregando(true)
     setErro(null)
     try {
-      const primeira = await getColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL })
+      const [primeira, listaAfastamentos] = await Promise.all([
+        getColaboradores({ page: 0, size: LOTE_BUSCA_GLOBAL }, forcar),
+        getAfastamentos(false, forcar).catch(() => [] as Afastamento[]),
+      ])
       let acumulado = [...(primeira.content ?? [])]
       const paginasRestantes = (primeira.totalPages ?? 1) - 1
 
       if (paginasRestantes > 0) {
         const promessas = Array.from({ length: paginasRestantes }, (_, idx) =>
-          getColaboradores({ page: idx + 1, size: LOTE_BUSCA_GLOBAL })
+          getColaboradores({ page: idx + 1, size: LOTE_BUSCA_GLOBAL }, forcar)
         )
         const extras = await Promise.all(promessas)
         for (const p of extras) {
@@ -88,6 +111,7 @@ export default function Colaboradores() {
       }
 
       setTodosColaboradores(acumulado)
+      setAfastamentos(listaAfastamentos)
     } catch (e) {
       setErro(getErrorMessage(e))
     } finally {
@@ -113,17 +137,26 @@ export default function Colaboradores() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  const colaboradoresComStatus = useMemo(
+    () =>
+      todosColaboradores.map((c) => ({
+        ...c,
+        status: derivarStatusColaborador(c, afastamentos),
+      })),
+    [todosColaboradores, afastamentos]
+  )
+
   const resumo = useMemo(() => {
-    const ativos = todosColaboradores.filter((c) => c.status === 'ACTIVE').length
-    const afastados = todosColaboradores.filter((c) => c.status === 'ON_LEAVE').length
-    const preAdmissao = todosColaboradores.filter((c) => c.status === 'PRE_ADMISSION').length
-    const desligados = todosColaboradores.filter((c) => c.status === 'TERMINATED').length
+    const ativos = colaboradoresComStatus.filter((c) => c.status === 'ACTIVE').length
+    const afastados = colaboradoresComStatus.filter((c) => c.status === 'ON_LEAVE').length
+    const preAdmissao = colaboradoresComStatus.filter((c) => c.status === 'PRE_ADMISSION').length
+    const desligados = colaboradoresComStatus.filter((c) => c.status === 'TERMINATED').length
     return { ativos, afastados, preAdmissao, desligados }
-  }, [todosColaboradores])
+  }, [colaboradoresComStatus])
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return todosColaboradores.filter((c) => {
+    return colaboradoresComStatus.filter((c) => {
       if (setorFiltro && c.setorId !== setorFiltro) return false
       if (statusFiltro && c.status !== statusFiltro) return false
       if (!termo) return true
@@ -133,7 +166,7 @@ export default function Colaboradores() {
         c.cargo.toLowerCase().includes(termo)
       )
     })
-  }, [todosColaboradores, busca, setorFiltro, statusFiltro])
+  }, [colaboradoresComStatus, busca, setorFiltro, statusFiltro])
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANHO_PAGINA))
   const paginaSegura = Math.min(pagina, totalPaginas - 1)
@@ -228,6 +261,7 @@ export default function Colaboradores() {
       </div>
 
       {/* Cards de KPI interativos */}
+      {(!erro || todosColaboradores.length > 0) && (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {carregando ? (
           Array.from({ length: 4 }, (_, i) => (
@@ -323,6 +357,7 @@ export default function Colaboradores() {
           </>
         )}
       </div>
+      )}
 
       {/* Barra de Busca e Filtros */}
       <Card className="min-w-0 p-4">
@@ -445,7 +480,7 @@ export default function Colaboradores() {
           <span>{erro}</span>
           <button
             type="button"
-            onClick={() => void carregarBaseCompleta()}
+            onClick={() => void carregarBaseCompleta(true)}
             className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
             <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -548,7 +583,7 @@ export default function Colaboradores() {
                     <td className="px-5 py-3.5 text-sm text-body">{colab.nomeSetor}</td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex rounded-full bg-subcard px-2.5 py-0.5 text-xs font-semibold text-main">
-                        {colab.turno}
+                        {formatarTurno(colab.turno)}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 tabular-nums">
@@ -658,6 +693,9 @@ export default function Colaboradores() {
 
       <DrawerDetalhesColaborador
         colaboradorId={detalheId}
+        statusEfetivo={
+          detalheId ? colaboradoresComStatus.find((c) => c.id === detalheId)?.status : undefined
+        }
         onFechar={() => setDetalheId(null)}
         onEditar={abrirEdicao}
       />

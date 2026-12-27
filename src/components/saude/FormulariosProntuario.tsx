@@ -715,7 +715,7 @@ export function FormPsicologia({
             rows={3}
             value={anotacoesConfidenciais}
             onChange={(e) => setAnotacoesConfidenciais(e.target.value)}
-            placeholder="Anotações clínicas restritas. Ficam ocultas como RESTRITO_LGPD quando o modo de sigilo estiver desativado."
+            placeholder="Anotações clínicas restritas. Ficam ocultas como Restrito (LGPD) quando o modo de sigilo estiver desativado."
             className={INPUT_CLS}
           />
         </div>

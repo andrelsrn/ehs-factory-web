@@ -15,12 +15,20 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { getErrorMessage, getKaizens, getSetores } from '../services/api'
+import {
+  cacheKeyKaizens,
+  cacheKeySetores,
+  getErrorMessage,
+  getKaizens,
+  getSetores,
+  peekCache,
+} from '../services/api'
 import type { CategoriaKaizen, Kaizen, Setor, StatusKaizen } from '../services/api'
 import { Badge } from '../components/ui/Badge'
 import { Card, SeloFiltroAtivo } from '../components/ui/Card'
 import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
+import { PaginacaoTabela } from '../components/ui/PaginacaoTabela'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoKaizen } from '../components/kaizens/ModalNovoKaizen'
@@ -39,6 +47,7 @@ import {
   agregarRebaKaizens,
   calcularReducaoReba,
   formatarNumero,
+  isKaizenElegivelReba,
   pluralizar,
 } from '../utils/format'
 
@@ -50,18 +59,23 @@ const STATUS_KAIZEN_VALIDOS: ReadonlyArray<StatusKaizen> = [
 ]
 
 type FiltroEspecialKaizen = '' | 'PIPELINE' | 'COM_REBA'
+const TAMANHO_PAGINA_KAIZENS = 10
 
 export default function Kaizens() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabelaRef = useRef<HTMLDivElement | null>(null)
 
-  const [kaizens, setKaizens] = useState<Kaizen[]>([])
-  const [setores, setSetores] = useState<Setor[]>([])
-  const [carregando, setCarregando] = useState(true)
+  const [kaizens, setKaizens] = useState<Kaizen[]>(() => {
+    const cached = peekCache<Kaizen[]>(cacheKeyKaizens())
+    return cached ? [...cached].sort((a, b) => (b.criadoEm ?? '').localeCompare(a.criadoEm ?? '')) : []
+  })
+  const [setores, setSetores] = useState<Setor[]>(() => peekCache<Setor[]>(cacheKeySetores()) ?? [])
+  const [carregando, setCarregando] = useState<boolean>(() => peekCache<Kaizen[]>(cacheKeyKaizens()) === null)
   const [erro, setErro] = useState<string | null>(null)
 
   // Filtros inicializados a partir dos query params da URL
   const [busca, setBusca] = useState('')
+  const [pagina, setPagina] = useState(0)
   const [setorFiltro, setSetorFiltro] = useState('')
   const [categoriaFiltro, setCategoriaFiltro] = useState<'' | CategoriaKaizen>('')
   const [statusFiltro, setStatusFiltro] = useState<'' | StatusKaizen>(() => {
@@ -81,11 +95,12 @@ export default function Kaizens() {
   const [detalhe, setDetalhe] = useState<Kaizen | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarKaizens = useCallback(async () => {
-    setCarregando(true)
+  const carregarKaizens = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<Kaizen[]>(cacheKeyKaizens()) !== null
+    if (!temCache) setCarregando(true)
     setErro(null)
     try {
-      const lista = await getKaizens()
+      const lista = await getKaizens(forcar)
       const ordenada = [...lista].sort((a, b) => (b.criadoEm ?? '').localeCompare(a.criadoEm ?? ''))
       setKaizens(ordenada)
     } catch (e) {
@@ -130,7 +145,7 @@ export default function Kaizens() {
       if (filtroEspecial === 'PIPELINE') {
         if (k.status !== 'PENDING_REVIEW' && k.status !== 'APPROVED') return false
       } else if (filtroEspecial === 'COM_REBA') {
-        if (k.pontuacaoErgonomicaAntes === null || k.pontuacaoErgonomicaDepois === null) return false
+        if (!isKaizenElegivelReba(k)) return false
       } else if (statusFiltro && k.status !== statusFiltro) {
         return false
       }
@@ -143,6 +158,13 @@ export default function Kaizens() {
       )
     })
   }, [kaizens, busca, setorFiltro, categoriaFiltro, statusFiltro, filtroEspecial])
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANHO_PAGINA_KAIZENS))
+  const paginaSegura = Math.min(pagina, totalPaginas - 1)
+  const itensPagina = useMemo(() => {
+    const inicio = paginaSegura * TAMANHO_PAGINA_KAIZENS
+    return filtrados.slice(inicio, inicio + TAMANHO_PAGINA_KAIZENS)
+  }, [filtrados, paginaSegura])
 
   const temFiltroAtivo = Boolean(
     busca.trim() || setorFiltro || categoriaFiltro || statusFiltro || filtroEspecial
@@ -161,6 +183,7 @@ export default function Kaizens() {
     setCategoriaFiltro('')
     setStatusFiltro('')
     setFiltroEspecial('')
+    setPagina(0)
     setSearchParams({}, { replace: true })
   }
 
@@ -199,7 +222,7 @@ export default function Kaizens() {
     : cardPipelineAtivo
       ? 'Status: Em Análise / Aprovados'
       : cardRebaAtivo
-        ? 'Com avaliação REBA'
+        ? 'Implantados · Ergonomia (REBA)'
         : statusFiltro
           ? `Status: ${STATUS_KAIZEN_LABEL[statusFiltro]}`
           : null
@@ -270,6 +293,7 @@ export default function Kaizens() {
       </div>
 
       {/* Resumo Rápido */}
+      {(!erro || kaizens.length > 0) && (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {carregando ? (
           Array.from({ length: 4 }, (_, i) => (
@@ -343,21 +367,25 @@ export default function Kaizens() {
             <Card
               ativo={cardRebaAtivo}
               onClick={() => selecionarCardEspecial('COM_REBA')}
-              ariaLabel="Filtrar Kaizens com avaliação ergonômica REBA"
+              ariaLabel="Filtrar Kaizens implantados de Ergonomia com avaliação REBA"
               className="flex h-full min-w-0 flex-col justify-between p-[18px]"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <IconBox
                     icon={resumo.reba.pioraLiquida ? TrendingUp : TrendingDown}
-                    cor={resumo.reba.pioraLiquida ? 'red' : 'emerald'}
+                    cor={resumo.reba.pioraLiquida ? 'red' : resumo.reba.melhoraLiquida ? 'emerald' : 'slate'}
                   />
                   {cardRebaAtivo && <SeloFiltroAtivo />}
                 </div>
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Redução Ergonômica (REBA)</p>
+                <p className="mt-3 text-[12.5px] font-semibold text-body">{resumo.reba.tituloCard}</p>
                 <p
                   className={`mt-1 text-[30px] font-bold tracking-tight tabular-nums ${
-                    resumo.reba.pioraLiquida ? 'text-risk' : 'text-main'
+                    resumo.reba.pioraLiquida
+                      ? 'text-risk'
+                      : resumo.reba.melhoraLiquida
+                        ? 'text-success'
+                        : 'text-main'
                   }`}
                 >
                   {resumo.reba.valorCurto}
@@ -365,13 +393,14 @@ export default function Kaizens() {
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
                 {resumo.reba.qtdAvaliados > 0
-                  ? `Em ${pluralizar(resumo.reba.qtdAvaliados, 'melhoria avaliada', 'melhorias avaliadas')}`
-                  : 'Nenhum ganho REBA aferido'}
+                  ? `${pluralizar(resumo.reba.qtdAvaliados, 'kaizen implantado', 'kaizens implantados')} de Ergonomia`
+                  : 'Nenhum implantado de Ergonomia avaliado'}
               </p>
             </Card>
           </>
         )}
       </div>
+      )}
 
       {/* Barra de Busca e Filtros */}
       <Card className="min-w-0 p-4">
@@ -381,7 +410,10 @@ export default function Kaizens() {
             <input
               type="text"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                setPagina(0)
+              }}
               placeholder="Buscar por título, autor ou descrição..."
               aria-label="Buscar por título, autor ou descrição"
               className={`${inputCls} pr-9 pl-10`}
@@ -498,7 +530,7 @@ export default function Kaizens() {
           <span>{erro}</span>
           <button
             type="button"
-            onClick={() => void carregarKaizens()}
+            onClick={() => void carregarKaizens(true)}
             className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
             <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -584,7 +616,7 @@ export default function Kaizens() {
               )}
 
               {!carregando &&
-                filtrados.map((item) => {
+                itensPagina.map((item) => {
                   const temAntesOuDepois =
                     item.pontuacaoErgonomicaAntes !== null || item.pontuacaoErgonomicaDepois !== null
                   const reba = calcularReducaoReba(
@@ -684,6 +716,16 @@ export default function Kaizens() {
             </tbody>
           </table>
           </TabelaResponsiva>
+
+          <PaginacaoTabela
+            carregando={carregando}
+            paginaAtual={paginaSegura}
+            totalPaginas={totalPaginas}
+            totalItens={filtrados.length}
+            rotuloSingular="Kaizen"
+            rotuloPlural="Kaizens"
+            onMudarPagina={setPagina}
+          />
         </Card>
       </div>
 

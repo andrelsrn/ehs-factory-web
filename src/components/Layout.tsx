@@ -79,7 +79,7 @@ function SidebarDesktop() {
       initial={false}
       animate={{ width: aberto ? 236 : 60 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="sticky top-5 hidden h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-hidden rounded-[26px] border border-sidebar-line bg-sidebar p-2.5 shadow-card lg:flex print:hidden"
+      className="sticky top-5 z-30 hidden h-[calc(100vh-40px)] shrink-0 flex-col gap-3.5 overflow-visible rounded-[26px] border border-sidebar-line bg-sidebar p-2.5 shadow-card lg:flex print:hidden"
     >
       {/* Marca + toggle */}
       <div
@@ -125,14 +125,23 @@ function SidebarDesktop() {
             to={to}
             end={to === '/'}
             title={label}
+            aria-label={label}
             className={({ isActive }) =>
-              `flex h-10 items-center gap-3 rounded-[14px] px-2.5 text-[13.5px] font-semibold whitespace-nowrap ${
+              `group relative flex h-10 items-center gap-3 rounded-[14px] px-2.5 text-[13.5px] font-semibold whitespace-nowrap ${
                 aberto ? 'justify-start' : 'justify-center'
               } ${isActive ? 'bg-anchor text-anchor-text' : 'text-body hover:bg-subcard hover:text-main'}`
             }
           >
             <Icone className="h-[18px] w-[18px] shrink-0" />
             <Rotulo aberto={aberto}>{label}</Rotulo>
+            {!aberto && (
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-full z-50 ml-3 translate-x-1 whitespace-nowrap rounded-xl border border-slate-700/80 bg-[#0B1220] px-3 py-1.5 text-xs font-semibold text-[#F1F5F9] opacity-0 shadow-lg transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+              >
+                {label}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

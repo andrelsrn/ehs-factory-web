@@ -13,7 +13,16 @@ import {
   Triangle,
   X,
 } from 'lucide-react'
-import { getErrorMessage, getObservacoes, getPiramideBird, getSetores } from '../services/api'
+import {
+  cacheKeyObservacoes,
+  cacheKeyPiramide,
+  cacheKeySetores,
+  getErrorMessage,
+  getObservacoes,
+  getPiramideBird,
+  getSetores,
+  peekCache,
+} from '../services/api'
 import type {
   Observacao,
   PiramideBirdResponse,
@@ -39,21 +48,50 @@ import { formatarDataHoraBr } from '../utils/acidentes'
 import { formatarNumero, formatarPercentual, pluralizar } from '../utils/format'
 import { rolarParaSecao } from '../utils/scroll'
 
+function mascararDataBr(valor: string): string {
+  const digitos = valor.replace(/\D/g, '').slice(0, 8)
+  if (digitos.length <= 2) return digitos
+  if (digitos.length <= 4) return `${digitos.slice(0, 2)}/${digitos.slice(2)}`
+  return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`
+}
+
+function dataBrParaIso(dataBr: string): string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBr.trim())
+  if (!match) return ''
+  const [, dia, mes, ano] = match
+  const d = Number(dia)
+  const m = Number(mes)
+  const a = Number(ano)
+  if (m < 1 || m > 12 || d < 1 || d > 31) return ''
+  return `${a}-${mes}-${dia}`
+}
+
 export default function PiramideBird() {
   const tabelaRef = useRef<HTMLDivElement | null>(null)
 
-  // Filtro de período da Pirâmide de Bird
-  const [dataInicio, setDataInicio] = useState('')
-  const [dataFim, setDataFim] = useState('')
-  const [piramide, setPiramide] = useState<PiramideBirdResponse | null>(null)
-  const [carregandoPiramide, setCarregandoPiramide] = useState(true)
+  // Filtro de período da Pirâmide de Bird (dd/mm/aaaa na UI, YYYY-MM-DD na API)
+  const [dataInicioBr, setDataInicioBr] = useState('')
+  const [dataFimBr, setDataFimBr] = useState('')
+  const dataInicio = dataBrParaIso(dataInicioBr)
+  const dataFim = dataBrParaIso(dataFimBr)
+  const [piramide, setPiramide] = useState<PiramideBirdResponse | null>(() =>
+    peekCache<PiramideBirdResponse>(cacheKeyPiramide({}))
+  )
+  const [carregandoPiramide, setCarregandoPiramide] = useState<boolean>(
+    () => peekCache<PiramideBirdResponse>(cacheKeyPiramide({})) === null
+  )
   const [erroPiramide, setErroPiramide] = useState<string | null>(null)
 
   // Observações e setores
-  const [observacoes, setObservacoes] = useState<Observacao[]>([])
-  const [carregandoObs, setCarregandoObs] = useState(true)
+  const [observacoes, setObservacoes] = useState<Observacao[]>(() => {
+    const cached = peekCache<Observacao[]>(cacheKeyObservacoes())
+    return cached ? [...cached].sort((a, b) => (b.criadoEm ?? '').localeCompare(a.criadoEm ?? '')) : []
+  })
+  const [carregandoObs, setCarregandoObs] = useState<boolean>(
+    () => peekCache<Observacao[]>(cacheKeyObservacoes()) === null
+  )
   const [erroObs, setErroObs] = useState<string | null>(null)
-  const [setores, setSetores] = useState<Setor[]>([])
+  const [setores, setSetores] = useState<Setor[]>(() => peekCache<Setor[]>(cacheKeySetores()) ?? [])
 
   // Filtros da tabela de observações
   const [busca, setBusca] = useState('')
@@ -66,11 +104,13 @@ export default function PiramideBird() {
   const [tratando, setTratando] = useState<Observacao | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarPiramide = useCallback(async (inicio: string, fim: string) => {
-    setCarregandoPiramide(true)
+  const carregarPiramide = useCallback(async (inicio: string, fim: string, forcar = false) => {
+    const filtros = { dataInicio: inicio, dataFim: fim }
+    const temCache = !forcar && peekCache<PiramideBirdResponse>(cacheKeyPiramide(filtros)) !== null
+    if (!temCache) setCarregandoPiramide(true)
     setErroPiramide(null)
     try {
-      setPiramide(await getPiramideBird({ dataInicio: inicio, dataFim: fim }))
+      setPiramide(await getPiramideBird(filtros, forcar))
     } catch (e) {
       setErroPiramide(getErrorMessage(e))
     } finally {
@@ -78,11 +118,12 @@ export default function PiramideBird() {
     }
   }, [])
 
-  const carregarObservacoes = useCallback(async () => {
-    setCarregandoObs(true)
+  const carregarObservacoes = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<Observacao[]>(cacheKeyObservacoes()) !== null
+    if (!temCache) setCarregandoObs(true)
     setErroObs(null)
     try {
-      const lista = await getObservacoes()
+      const lista = await getObservacoes(forcar)
       const ordenada = [...lista].sort((a, b) => (b.criadoEm ?? '').localeCompare(a.criadoEm ?? ''))
       setObservacoes(ordenada)
     } catch (e) {
@@ -97,7 +138,7 @@ export default function PiramideBird() {
     void carregarObservacoes()
     void getSetores()
       .then(setSetores)
-      .catch(() => {})
+      .catch(() => { })
   }, [carregarPiramide, carregarObservacoes])
 
   useEffect(() => {
@@ -152,8 +193,8 @@ export default function PiramideBird() {
   }
 
   const limparPeriodo = () => {
-    setDataInicio('')
-    setDataFim('')
+    setDataInicioBr('')
+    setDataFimBr('')
     void carregarPiramide('', '')
   }
 
@@ -194,6 +235,28 @@ export default function PiramideBird() {
 
   const pctBase =
     piramide && totalPiramide > 0 ? (piramide.totalBaseDesvios / totalPiramide) * 100 : 0
+
+  const maxCamada = piramide
+    ? Math.max(
+        1,
+        piramide.acidentesComAfastamentoEFatais,
+        piramide.acidentesSemAfastamento,
+        piramide.quaseAcidentes,
+        piramide.totalBaseDesvios
+      )
+    : 1
+
+  const larguraProporcional = (valor: number): number => {
+    if (valor <= 0) return 26
+    return Math.round(28 + (valor / maxCamada) * 72)
+  }
+
+  const piramideInvertida = Boolean(
+    piramide &&
+      totalPiramide > 0 &&
+      piramide.totalBaseDesvios <
+        piramide.acidentesComAfastamentoEFatais + piramide.acidentesSemAfastamento + piramide.quaseAcidentes
+  )
 
   const inputCls =
     'w-full rounded-xl border border-line bg-subcard px-3.5 py-2.5 text-sm text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
@@ -282,20 +345,24 @@ export default function PiramideBird() {
             <label className="text-xs font-medium uppercase tracking-wide text-muted">
               Data início
               <input
-                type="date"
-                value={dataInicio}
-                max={dataFim || undefined}
-                onChange={(e) => setDataInicio(e.target.value)}
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="dd/mm/aaaa"
+                value={dataInicioBr}
+                onChange={(e) => setDataInicioBr(mascararDataBr(e.target.value))}
                 className={inputDateCls}
               />
             </label>
             <label className="text-xs font-medium uppercase tracking-wide text-muted">
               Data fim
               <input
-                type="date"
-                value={dataFim}
-                min={dataInicio || undefined}
-                onChange={(e) => setDataFim(e.target.value)}
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="dd/mm/aaaa"
+                value={dataFimBr}
+                onChange={(e) => setDataFimBr(mascararDataBr(e.target.value))}
                 className={inputDateCls}
               />
             </label>
@@ -323,7 +390,7 @@ export default function PiramideBird() {
             <span>{erroPiramide}</span>
             <button
               type="button"
-              onClick={() => void carregarPiramide(dataInicio, dataFim)}
+              onClick={() => void carregarPiramide(dataInicio, dataFim, true)}
               className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
             >
               <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -348,15 +415,22 @@ export default function PiramideBird() {
           </div>
         ) : piramide ? (
           <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            {/* Pirâmide em 4 camadas proporcionais */}
+            {/* Pirâmide com larguras proporcionais aos valores reais */}
             <div className="flex flex-col items-center gap-2.5 lg:col-span-7">
+              <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                <span>Largura de cada faixa proporcional à quantidade real no período</span>
+                {piramideInvertida && (
+                  <Badge tom="perigo">Pirâmide invertida: subnotificação na base</Badge>
+                )}
+              </div>
+
               {/* Topo — #EF4444 */}
               <div className="flex w-full justify-center">
                 <div
-                  style={{ clipPath: 'polygon(16% 0%, 84% 0%, 100% 100%, 0% 100%)' }}
-                  className="flex min-h-[68px] w-[52%] min-w-[190px] flex-col items-center justify-center bg-[#EF4444] px-6 py-2.5 text-center text-white shadow-sm transition-transform duration-150 hover:scale-[1.02] sm:w-[44%]"
+                  style={{ width: `${larguraProporcional(piramide.acidentesComAfastamentoEFatais)}%` }}
+                  className="flex min-h-[64px] min-w-[210px] flex-col items-center justify-center rounded-2xl bg-[#EF4444] px-4 py-2.5 text-center text-white shadow-sm transition-all duration-300"
                 >
-                  <span className="font-mono text-2xl font-bold leading-none tabular-nums">
+                  <span className="text-2xl font-bold leading-none tabular-nums">
                     {formatarNumero(piramide.acidentesComAfastamentoEFatais)}
                   </span>
                   <span className="mt-1 text-[11px] font-bold leading-tight">
@@ -368,10 +442,10 @@ export default function PiramideBird() {
               {/* Nível 2 — #F59E0B */}
               <div className="flex w-full justify-center">
                 <div
-                  style={{ clipPath: 'polygon(10% 0%, 90% 0%, 100% 100%, 0% 100%)' }}
-                  className="flex min-h-[68px] w-[68%] min-w-[230px] flex-col items-center justify-center bg-[#F59E0B] px-6 py-2.5 text-center text-[#0B2545] shadow-sm transition-transform duration-150 hover:scale-[1.02] sm:w-[62%]"
+                  style={{ width: `${larguraProporcional(piramide.acidentesSemAfastamento)}%` }}
+                  className="flex min-h-[64px] min-w-[210px] flex-col items-center justify-center rounded-2xl bg-[#F59E0B] px-4 py-2.5 text-center text-[#0B2545] shadow-sm transition-all duration-300"
                 >
-                  <span className="font-mono text-2xl font-bold leading-none tabular-nums">
+                  <span className="text-2xl font-bold leading-none tabular-nums">
                     {formatarNumero(piramide.acidentesSemAfastamento)}
                   </span>
                   <span className="mt-1 text-[11px] font-bold leading-tight">
@@ -383,10 +457,10 @@ export default function PiramideBird() {
               {/* Nível 3 — #38BDF8 */}
               <div className="flex w-full justify-center">
                 <div
-                  style={{ clipPath: 'polygon(7% 0%, 93% 0%, 100% 100%, 0% 100%)' }}
-                  className="flex min-h-[68px] w-[84%] min-w-[260px] flex-col items-center justify-center bg-[#38BDF8] px-6 py-2.5 text-center text-[#0B2545] shadow-sm transition-transform duration-150 hover:scale-[1.02] sm:w-[80%]"
+                  style={{ width: `${larguraProporcional(piramide.quaseAcidentes)}%` }}
+                  className="flex min-h-[64px] min-w-[210px] flex-col items-center justify-center rounded-2xl bg-[#38BDF8] px-4 py-2.5 text-center text-[#0B2545] shadow-sm transition-all duration-300"
                 >
-                  <span className="font-mono text-2xl font-bold leading-none tabular-nums">
+                  <span className="text-2xl font-bold leading-none tabular-nums">
                     {formatarNumero(piramide.quaseAcidentes)}
                   </span>
                   <span className="mt-1 text-[11px] font-bold leading-tight">Quase-Acidentes</span>
@@ -401,10 +475,10 @@ export default function PiramideBird() {
                 title="Ver observações da base na tabela abaixo"
               >
                 <div
-                  style={{ clipPath: 'polygon(4% 0%, 96% 0%, 100% 100%, 0% 100%)' }}
-                  className="flex min-h-[82px] w-full flex-col items-center justify-center bg-[#10B981] px-6 py-3 text-center text-white shadow-sm transition-transform duration-150 hover:scale-[1.01]"
+                  style={{ width: `${larguraProporcional(piramide.totalBaseDesvios)}%` }}
+                  className="flex min-h-[78px] min-w-[230px] flex-col items-center justify-center rounded-2xl bg-[#10B981] px-4 py-3 text-center text-white shadow-sm transition-all duration-300 hover:brightness-105"
                 >
-                  <span className="font-mono text-3xl font-bold leading-none tabular-nums">
+                  <span className="text-3xl font-bold leading-none tabular-nums">
                     {formatarNumero(piramide.totalBaseDesvios)}
                   </span>
                   <span className="mt-1 text-xs font-bold leading-tight">
@@ -428,7 +502,7 @@ export default function PiramideBird() {
                   Participação da Base Preventiva
                 </p>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="font-mono text-3xl font-bold text-main tabular-nums">
+                  <span className="text-3xl font-bold tracking-tight text-main tabular-nums">
                     {formatarPercentual(pctBase)}
                   </span>
                   <span className="text-xs text-muted tabular-nums">
@@ -493,101 +567,103 @@ export default function PiramideBird() {
       </Card>
 
       {/* ==================== CARDS INTERATIVOS DAS OBSERVAÇÕES ==================== */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {carregandoObs ? (
-          Array.from({ length: 4 }, (_, i) => (
-            <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
-              <Skeleton className="h-9 w-9 rounded-xl" />
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="h-3 w-36" />
-            </Card>
-          ))
-        ) : (
-          <>
-            <Card
-              destaque
-              ativo={!tipoFiltro && !statusFiltro}
-              onClick={selecionarCardTodos}
-              ariaLabel="Exibir todas as observações"
-              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <IconBox icon={ClipboardList} cor="sky" />
-                  {!tipoFiltro && !statusFiltro && <SeloFiltroAtivo destaque rotulo="Todas" />}
+      {(!erroObs || observacoes.length > 0) && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {carregandoObs ? (
+            Array.from({ length: 4 }, (_, i) => (
+              <Card key={i} className="flex h-full min-w-0 flex-col gap-3 p-[18px]">
+                <Skeleton className="h-9 w-9 rounded-xl" />
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-36" />
+              </Card>
+            ))
+          ) : (
+            <>
+              <Card
+                destaque
+                ativo={!tipoFiltro && !statusFiltro}
+                onClick={selecionarCardTodos}
+                ariaLabel="Exibir todas as observações"
+                className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <IconBox icon={ClipboardList} cor="sky" />
+                    {!tipoFiltro && !statusFiltro && <SeloFiltroAtivo destaque rotulo="Todas" />}
+                  </div>
+                  <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
+                    Observações Capturadas
+                  </p>
+                  <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
+                    {formatarNumero(observacoes.length)}
+                  </p>
                 </div>
-                <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
-                  Observações Capturadas
+                <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
+                  {pluralizar(resumoObs.resolvidas, 'resolvida', 'resolvidas')}
                 </p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
-                  {formatarNumero(observacoes.length)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
-                {pluralizar(resumoObs.resolvidas, 'resolvida', 'resolvidas')}
-              </p>
-            </Card>
+              </Card>
 
-            <Card
-              ativo={statusFiltro === 'OPEN' && !tipoFiltro}
-              onClick={() => selecionarCardStatus('OPEN')}
-              ariaLabel="Filtrar observações abertas"
-              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <IconBox icon={AlertTriangle} cor={resumoObs.abertas > 0 ? 'amber' : 'emerald'} />
-                  {statusFiltro === 'OPEN' && !tipoFiltro && <SeloFiltroAtivo />}
+              <Card
+                ativo={statusFiltro === 'OPEN' && !tipoFiltro}
+                onClick={() => selecionarCardStatus('OPEN')}
+                ariaLabel="Filtrar observações abertas"
+                className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <IconBox icon={AlertTriangle} cor={resumoObs.abertas > 0 ? 'amber' : 'emerald'} />
+                    {statusFiltro === 'OPEN' && !tipoFiltro && <SeloFiltroAtivo />}
+                  </div>
+                  <p className="mt-3 text-[12.5px] font-semibold text-body">Abertas (Pendentes)</p>
+                  <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(resumoObs.abertas)}
+                  </p>
                 </div>
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Abertas (Pendentes)</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumoObs.abertas)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-muted">Aguardando triagem ou plano de ação</p>
-            </Card>
+                <p className="mt-2 text-xs text-muted">Aguardando triagem ou plano de ação</p>
+              </Card>
 
-            <Card
-              ativo={tipoFiltro === 'UNSAFE_CONDITION' && !statusFiltro}
-              onClick={() => selecionarCardTipo('UNSAFE_CONDITION')}
-              ariaLabel="Filtrar condições inseguras"
-              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <IconBox icon={AlertTriangle} cor="amber" />
-                  {tipoFiltro === 'UNSAFE_CONDITION' && !statusFiltro && <SeloFiltroAtivo />}
+              <Card
+                ativo={tipoFiltro === 'UNSAFE_CONDITION' && !statusFiltro}
+                onClick={() => selecionarCardTipo('UNSAFE_CONDITION')}
+                ariaLabel="Filtrar condições inseguras"
+                className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <IconBox icon={AlertTriangle} cor="amber" />
+                    {tipoFiltro === 'UNSAFE_CONDITION' && !statusFiltro && <SeloFiltroAtivo />}
+                  </div>
+                  <p className="mt-3 text-[12.5px] font-semibold text-body">Condições Inseguras</p>
+                  <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(resumoObs.condicoes)}
+                  </p>
                 </div>
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Condições Inseguras</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumoObs.condicoes)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-muted">Desvios físicos, máquinas e ambiente</p>
-            </Card>
+                <p className="mt-2 text-xs text-muted">Desvios físicos, máquinas e ambiente</p>
+              </Card>
 
-            <Card
-              ativo={tipoFiltro === 'UNSAFE_ACT' && !statusFiltro}
-              onClick={() => selecionarCardTipo('UNSAFE_ACT')}
-              ariaLabel="Filtrar comportamentos inseguros"
-              className="flex h-full min-w-0 flex-col justify-between p-[18px]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <IconBox icon={ShieldAlert} cor="sky" />
-                  {tipoFiltro === 'UNSAFE_ACT' && !statusFiltro && <SeloFiltroAtivo />}
+              <Card
+                ativo={tipoFiltro === 'UNSAFE_ACT' && !statusFiltro}
+                onClick={() => selecionarCardTipo('UNSAFE_ACT')}
+                ariaLabel="Filtrar comportamentos inseguros"
+                className="flex h-full min-w-0 flex-col justify-between p-[18px]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <IconBox icon={ShieldAlert} cor="sky" />
+                    {tipoFiltro === 'UNSAFE_ACT' && !statusFiltro && <SeloFiltroAtivo />}
+                  </div>
+                  <p className="mt-3 text-[12.5px] font-semibold text-body">Comportamentos Inseguros</p>
+                  <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
+                    {formatarNumero(resumoObs.comportamentos)}
+                  </p>
                 </div>
-                <p className="mt-3 text-[12.5px] font-semibold text-body">Comportamentos Inseguros</p>
-                <p className="mt-1 text-[30px] font-bold tracking-tight text-main tabular-nums">
-                  {formatarNumero(resumoObs.comportamentos)}
-                </p>
-              </div>
-              <p className="mt-2 text-xs text-muted">Atos inseguros, EPI e procedimentos</p>
-            </Card>
-          </>
-        )}
-      </div>
+                <p className="mt-2 text-xs text-muted">Atos inseguros, EPI e procedimentos</p>
+              </Card>
+            </>
+          )}
+        </div>
+      )}
 
       {/* ==================== FILTROS E TABELA DE OBSERVAÇÕES ==================== */}
       <div ref={tabelaRef} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
@@ -703,7 +779,7 @@ export default function PiramideBird() {
             <span>{erroObs}</span>
             <button
               type="button"
-              onClick={() => void carregarObservacoes()}
+              onClick={() => void carregarObservacoes(true)}
               className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
             >
               <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -735,9 +811,8 @@ export default function PiramideBird() {
                   ].map((col) => (
                     <th
                       key={col}
-                      className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${
-                        col === 'Ação' ? 'text-right' : ''
-                      }`}
+                      className={`px-4 py-3.5 text-xs font-medium uppercase tracking-wide text-muted ${col === 'Ação' ? 'text-right' : ''
+                        }`}
                     >
                       {col}
                     </th>

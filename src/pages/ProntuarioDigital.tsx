@@ -21,12 +21,14 @@ import {
 } from 'lucide-react'
 import {
   atualizarProntuarioBasico,
+  getAfastamentos,
   getConsultas,
   getEquipeMedica,
   getErrorMessage,
   getProntuario,
 } from '../services/api'
 import type {
+  Afastamento,
   ConsultaOcupacional,
   EntradaProntuario,
   EspecialidadeMedica,
@@ -53,7 +55,11 @@ import {
   rotuloCampoEstruturado,
 } from '../utils/saude'
 import { formatarDataHoraBr } from '../utils/acidentes'
-import { STATUS_COLABORADOR_LABEL, STATUS_COLABORADOR_TOM } from '../utils/colaboradores'
+import {
+  STATUS_COLABORADOR_LABEL,
+  STATUS_COLABORADOR_TOM,
+  derivarStatusColaborador,
+} from '../utils/colaboradores'
 import { formatarNumero } from '../utils/format'
 
 type AbaProntuario = 'TIMELINE' | 'MEDICINA' | 'FONOAUDIOLOGIA' | 'PSICOLOGIA'
@@ -77,6 +83,7 @@ export default function ProntuarioDigital() {
   // Dados auxiliares para formulários e fallback de nomes/registros
   const [equipeMedica, setEquipeMedica] = useState<MembroEquipeMedica[]>([])
   const [consultas, setConsultas] = useState<ConsultaOcupacional[]>([])
+  const [afastamentos, setAfastamentos] = useState<Afastamento[]>([])
 
   // Edição das informações básicas
   const [editandoBasico, setEditandoBasico] = useState(false)
@@ -118,6 +125,9 @@ export default function ProntuarioDigital() {
       .catch(() => {})
     void getConsultas()
       .then(setConsultas)
+      .catch(() => {})
+    void getAfastamentos(false)
+      .then(setAfastamentos)
       .catch(() => {})
   }, [])
 
@@ -277,8 +287,7 @@ export default function ProntuarioDigital() {
                   {sigiloRestrito ? (
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       <Lock className="h-3.5 w-3.5 text-warn" />
-                      Anotação confidencial protegida pela LGPD (
-                      <span className="font-mono">RESTRITO_LGPD</span>)
+                      Anotação confidencial — Restrito (LGPD)
                     </span>
                   ) : (
                     <div>
@@ -425,9 +434,17 @@ export default function ProntuarioDigital() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h1 className="text-2xl font-bold tracking-tight text-white">{prontuario.nomeCompleto}</h1>
-                    <Badge tom={STATUS_COLABORADOR_TOM[prontuario.status]}>
-                      {STATUS_COLABORADOR_LABEL[prontuario.status]}
-                    </Badge>
+                    {(() => {
+                      const statusEfetivo = derivarStatusColaborador(
+                        { id: prontuario.colaboradorId, status: prontuario.status },
+                        afastamentos
+                      )
+                      return (
+                        <Badge tom={STATUS_COLABORADOR_TOM[statusEfetivo]}>
+                          {STATUS_COLABORADOR_LABEL[statusEfetivo]}
+                        </Badge>
+                      )
+                    })()}
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[var(--featured-label)]">

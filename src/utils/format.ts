@@ -1,6 +1,18 @@
+import type { CategoriaKaizen, StatusKaizen } from '../types/api'
+
 export interface ItemReba {
   pontuacaoErgonomicaAntes: number | null | undefined
   pontuacaoErgonomicaDepois: number | null | undefined
+  status?: StatusKaizen
+  categoria?: CategoriaKaizen
+}
+
+/** Verifica se um Kaizen entra no KPI REBA: apenas implantados da categoria Ergonomia com Antes e Depois. */
+export function isKaizenElegivelReba(item: ItemReba): boolean {
+  if (item.status !== undefined && item.status !== 'IMPLEMENTED') return false
+  if (item.categoria !== undefined && item.categoria !== 'ERGONOMICS') return false
+  const av = calcularReducaoReba(item.pontuacaoErgonomicaAntes, item.pontuacaoErgonomicaDepois)
+  return av.reducao !== null
 }
 
 export interface AvaliacaoReba {
@@ -13,14 +25,16 @@ export interface AvaliacaoReba {
 }
 
 export interface ResumoRebaAgregado {
-  /** Soma líquida de `antes - depois` apenas dos registros com ambos os valores preenchidos. */
+  /** Soma líquida de `antes - depois` apenas dos Kaizens implantados de Ergonomia com ambos os valores. */
   saldoReducao: number
   qtdAvaliados: number
   melhoraLiquida: boolean
   pioraLiquida: boolean
   /** Ex.: "-17 pts", "+4 pts" ou "0 pts" (sem sinal duplo). */
   valorCurto: string
-  /** Ex.: "-17 pts REBA reduzidos", "+4 pts REBA (aumento)" ou "0 pts REBA reduzidos". */
+  /** Título dinâmico coerente com a direção do delta. */
+  tituloCard: string
+  /** Ex.: "-17 pts REBA reduzidos", "+4 pts REBA (aumento de risco)" ou "0 pts REBA". */
   subtituloDashboard: string
 }
 
@@ -30,10 +44,13 @@ export function formatarNumero(valor: number | null | undefined): string {
   return valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 }
 
-/** Formata percentual com até 1 casa decimal (ex.: 12,5% ou 0%). */
+/** Formata percentual com até 1 casa decimal sem espaços após a vírgula (ex.: 4,8% ou 0%). */
 export function formatarPercentual(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor)) return '0%'
-  return `${valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+  const numero = valor
+    .toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+    .replace(/\s+/g, '')
+  return `${numero}%`
 }
 
 /**
@@ -103,6 +120,7 @@ export function calcularReducaoReba(
 /** Formata um saldo total de redução REBA (`antes - depois`) sem jamais gerar sinal duplo (`--`). */
 export function formatarSaldoReba(saldoReducao: number | null | undefined): {
   valorCurto: string
+  tituloCard: string
   subtituloDashboard: string
   melhoraLiquida: boolean
   pioraLiquida: boolean
@@ -111,7 +129,8 @@ export function formatarSaldoReba(saldoReducao: number | null | undefined): {
   if (!saldo || Number.isNaN(saldo)) {
     return {
       valorCurto: '0 pts',
-      subtituloDashboard: '0 pts REBA reduzidos',
+      tituloCard: 'Risco Ergonômico (REBA)',
+      subtituloDashboard: '0 pts REBA (Ergonomia)',
       melhoraLiquida: false,
       pioraLiquida: false,
     }
@@ -120,6 +139,7 @@ export function formatarSaldoReba(saldoReducao: number | null | undefined): {
     const num = formatarNumero(saldo)
     return {
       valorCurto: `-${num} pts`,
+      tituloCard: 'Redução Ergonômica (REBA)',
       subtituloDashboard: `-${num} pts REBA reduzidos`,
       melhoraLiquida: true,
       pioraLiquida: false,
@@ -128,18 +148,20 @@ export function formatarSaldoReba(saldoReducao: number | null | undefined): {
   const num = formatarNumero(Math.abs(saldo))
   return {
     valorCurto: `+${num} pts`,
-    subtituloDashboard: `+${num} pts REBA (aumento de risco)`,
+    tituloCard: 'Aumento do Risco Ergonômico (REBA)',
+    subtituloDashboard: `+${num} pts — aumento de risco REBA`,
     melhoraLiquida: false,
     pioraLiquida: true,
   }
 }
 
-/** Agrega a redução REBA de uma lista de Kaizens considerando apenas itens com Antes e Depois válidos. */
+/** Agrega a redução REBA considerando apenas Kaizens implantados da categoria Ergonomia com Antes e Depois válidos. */
 export function agregarRebaKaizens(itens: ReadonlyArray<ItemReba>): ResumoRebaAgregado {
   let saldoReducao = 0
   let qtdAvaliados = 0
 
   for (const item of itens) {
+    if (!isKaizenElegivelReba(item)) continue
     const av = calcularReducaoReba(item.pontuacaoErgonomicaAntes, item.pontuacaoErgonomicaDepois)
     if (av.reducao !== null) {
       saldoReducao += av.reducao
@@ -154,7 +176,8 @@ export function agregarRebaKaizens(itens: ReadonlyArray<ItemReba>): ResumoRebaAg
       melhoraLiquida: false,
       pioraLiquida: false,
       valorCurto: '0 pts',
-      subtituloDashboard: '0 pts REBA reduzidos',
+      tituloCard: 'Risco Ergonômico (REBA)',
+      subtituloDashboard: '0 pts REBA (Ergonomia)',
     }
   }
 

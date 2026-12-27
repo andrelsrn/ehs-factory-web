@@ -31,7 +31,16 @@ import {
   YAxis,
 } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
-import { getConsultas, getDashboard, getErrorMessage, getKaizens } from '../services/api'
+import {
+  cacheKeyConsultas,
+  cacheKeyDashboard,
+  cacheKeyKaizens,
+  getConsultas,
+  getDashboard,
+  getErrorMessage,
+  getKaizens,
+  peekCache,
+} from '../services/api'
 import type {
   AcidentePorParteCorpo,
   AcidentePorSetor,
@@ -49,7 +58,7 @@ import {
   formatarSaldoReba,
   pluralizar,
 } from '../utils/format'
-import { formatarDataBr, hojeIso } from '../utils/colaboradores'
+import { formatarDataBr, formatarTurno, hojeIso } from '../utils/colaboradores'
 import { formatarGrupoAnatomico } from '../utils/acidentes'
 import {
   STATUS_CONSULTA_LABEL,
@@ -149,22 +158,46 @@ function TooltipParteCorpo({ active, payload }: TooltipContentProps) {
   )
 }
 
-function badgeVariacao(variacao: number | undefined): { texto: string; tom: TomSemantico } | null {
-  if (variacao === undefined || variacao === null) return null
+function rotuloPeriodoAnterior(
+  dataInicio: string | null | undefined,
+  dataFim: string | null | undefined
+): string | null {
+  if (!dataInicio || !dataFim) return null
+  const [a1, m1, d1] = dataInicio.slice(0, 10).split('-').map(Number)
+  const [a2, m2, d2] = dataFim.slice(0, 10).split('-').map(Number)
+  if (!a1 || !m1 || !d1 || !a2 || !m2 || !d2) return null
+
+  const inicioMs = Date.UTC(a1, m1 - 1, d1)
+  const fimMs = Date.UTC(a2, m2 - 1, d2)
+  if (fimMs < inicioMs) return null
+
+  const duracaoDias = Math.round((fimMs - inicioMs) / 86_400_000) + 1
+  const fimAnt = new Date(inicioMs - 86_400_000)
+  const inicioAnt = new Date(inicioMs - duracaoDias * 86_400_000)
+  const fmtCurto = (dt: Date) =>
+    `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}`
+  return `${fmtCurto(inicioAnt)}–${fmtCurto(fimAnt)}`
+}
+
+function badgeVariacao(
+  variacao: number | undefined,
+  periodoAnteriorRotulo: string | null
+): { texto: string; tom: TomSemantico } | null {
+  if (variacao === undefined || variacao === null || !periodoAnteriorRotulo) return null
   if (variacao > 0) {
-    return { texto: `▲ +${formatarNumero(variacao)} vs. período ant.`, tom: 'perigo' }
+    return { texto: `▲ +${formatarNumero(variacao)} vs. ${periodoAnteriorRotulo}`, tom: 'perigo' }
   }
   if (variacao < 0) {
-    return { texto: `▼ ${formatarNumero(variacao)} vs. período ant.`, tom: 'sucesso' }
+    return { texto: `▼ ${formatarNumero(variacao)} vs. ${periodoAnteriorRotulo}`, tom: 'sucesso' }
   }
-  return { texto: '= 0 vs. período ant.', tom: 'neutro' }
+  return { texto: `= 0 vs. ${periodoAnteriorRotulo}`, tom: 'neutro' }
 }
 
 interface CartaoKpi {
   titulo: string
   valor: number
   subtitulo: string
-  subtituloRisco?: boolean
+  subtituloTom?: 'risco' | 'sucesso' | 'neutro'
   icon: ComponentType<{ className?: string }>
   cor: 'sky' | 'red' | 'amber' | 'emerald'
   destino: string
@@ -174,8 +207,10 @@ interface CartaoKpi {
 function montarKpis(
   k: KpisGerais,
   subtituloReba: string,
+  rebaMelhora: boolean,
   rebaPiora: boolean,
-  comp?: ComparativoPeriodoAnterior
+  comp?: ComparativoPeriodoAnterior,
+  periodoAnteriorRotulo: string | null = null
 ): CartaoKpi[] {
   const efetivoTotal = k.colaboradoresAtivos + k.colaboradoresAfastados
   const percentualAfastados = efetivoTotal > 0 ? (k.colaboradoresAfastados / efetivoTotal) * 100 : 0
@@ -203,7 +238,7 @@ function montarKpis(
       icon: AlertTriangle,
       cor: 'red',
       destino: '/acidentes?tipo=ACIDENTES',
-      comparativo: badgeVariacao(comp?.variacaoAcidentes),
+      comparativo: badgeVariacao(comp?.variacaoAcidentes, periodoAnteriorRotulo),
     },
     {
       titulo: 'EPIs a Vencer (15 dias)',
@@ -217,7 +252,7 @@ function montarKpis(
       titulo: 'Kaizens (Seg. e Ergonomia)',
       valor: k.kaizensImplantados,
       subtitulo: subtituloReba,
-      subtituloRisco: rebaPiora,
+      subtituloTom: rebaPiora ? 'risco' : rebaMelhora ? 'sucesso' : 'neutro',
       icon: Lightbulb,
       cor: rebaPiora ? 'red' : 'emerald',
       destino: '/kaizens?status=IMPLEMENTED',
@@ -231,26 +266,38 @@ export default function Dashboard() {
   const cores = CORES_GRAFICO[tema]
   const eixo = { fontSize: 12, fill: cores.eixo }
 
-  // Estado principal (/api/v1/dashboard) + Kaizens para cálculo REBA unificado
+  // Estado principal (/api/v1/dashboard) + Kaizens para cálculo REBA unificado (com cache)
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [exibirSetoresZerados, setExibirSetoresZerados] = useState(true)
-  const [dados, setDados] = useState<DashboardCompletoResponse | null>(null)
-  const [kaizensLista, setKaizensLista] = useState<Kaizen[] | null>(null)
-  const [carregando, setCarregando] = useState(true)
+  const [dados, setDados] = useState<DashboardCompletoResponse | null>(() =>
+    peekCache<DashboardCompletoResponse>(cacheKeyDashboard({}))
+  )
+  const [kaizensLista, setKaizensLista] = useState<Kaizen[] | null>(() =>
+    peekCache<Kaizen[]>(cacheKeyKaizens())
+  )
+  const [carregando, setCarregando] = useState<boolean>(
+    () => peekCache<DashboardCompletoResponse>(cacheKeyDashboard({})) === null
+  )
   const [erro, setErro] = useState<string | null>(null)
 
   // Agenda clínica do dia (/api/v1/saude/consultas)
-  const [consultas, setConsultas] = useState<ConsultaOcupacional[] | null>(null)
-  const [carregandoConsultas, setCarregandoConsultas] = useState(true)
+  const [consultas, setConsultas] = useState<ConsultaOcupacional[] | null>(() =>
+    peekCache<ConsultaOcupacional[]>(cacheKeyConsultas())
+  )
+  const [carregandoConsultas, setCarregandoConsultas] = useState<boolean>(
+    () => peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) === null
+  )
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
 
-  const carregarDashboard = useCallback(async (inicio: string, fim: string) => {
-    setCarregando(true)
+  const carregarDashboard = useCallback(async (inicio: string, fim: string, forcar = false) => {
+    const filtros = { dataInicio: inicio, dataFim: fim }
+    const temCache = !forcar && peekCache<DashboardCompletoResponse>(cacheKeyDashboard(filtros)) !== null
+    if (!temCache) setCarregando(true)
     setErro(null)
     const [resDash, resKaizens] = await Promise.allSettled([
-      getDashboard({ dataInicio: inicio, dataFim: fim }),
-      getKaizens(),
+      getDashboard(filtros, forcar),
+      getKaizens(forcar),
     ])
 
     if (resDash.status === 'fulfilled') {
@@ -266,11 +313,12 @@ export default function Dashboard() {
     setCarregando(false)
   }, [])
 
-  const carregarAgenda = useCallback(async () => {
-    setCarregandoConsultas(true)
+  const carregarAgenda = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) !== null
+    if (!temCache) setCarregandoConsultas(true)
     setErroConsultas(null)
     try {
-      setConsultas(await getConsultas())
+      setConsultas(await getConsultas(forcar))
     } catch (e) {
       setErroConsultas(getErrorMessage(e))
     } finally {
@@ -316,12 +364,19 @@ export default function Dashboard() {
     return formatarSaldoReba(resumoOp?.pontosRiscoErgonomicoReduzidos)
   }, [kaizensLista, dados?.dataInicioFiltro, dados?.dataFimFiltro, resumoOp?.pontosRiscoErgonomicoReduzidos])
 
+  const periodoAntRotulo = rotuloPeriodoAnterior(
+    dataInicio || dados?.dataInicioFiltro,
+    dataFim || dados?.dataFimFiltro
+  )
+
   const kpis = dados?.kpisGerais
     ? montarKpis(
         dados.kpisGerais,
         rebaDashboard.subtituloDashboard,
+        rebaDashboard.melhoraLiquida,
         rebaDashboard.pioraLiquida,
-        dados.comparativoPeriodoAnterior
+        dados.comparativoPeriodoAnterior,
+        periodoAntRotulo
       )
     : []
 
@@ -338,6 +393,10 @@ export default function Dashboard() {
   const temSetoresZerados = todosSetores.some((s) => s.totalAcidentes === 0)
   const setores = exibirSetoresZerados ? todosSetores : todosSetores.filter((s) => s.totalAcidentes > 0)
   const alturaGraficoSetores = Math.max(280, setores.length * 36)
+  const larguraEixoSetores = Math.min(
+    230,
+    Math.max(155, ...setores.map((s) => Math.ceil(s.nomeSetor.length * 7.4) + 18))
+  )
 
   const partesCorpo = (dados?.acidentesPorParteCorpo ?? []).map((item) => ({
     ...item,
@@ -348,7 +407,21 @@ export default function Dashboard() {
   const turnos = dados?.acidentesPorTurno ?? []
   const totalAcidentesTurnos = turnos.reduce((acc, t) => acc + t.totalAcidentes, 0)
   const maxTurno = Math.max(1, ...turnos.map((t) => t.totalAcidentes))
-  const tempoCasa = dados?.acidentesPorTempoCasa ?? []
+  const tempoCasa = useMemo(() => {
+    const lista = dados?.acidentesPorTempoCasa ?? []
+    if (lista.length === 0) return lista
+    const possuiFaixa6m1a = lista.some((item) => /6\s*m|6\s*a\s*12|6.*1\s*ano/i.test(item.faixaTempoCasa))
+    if (possuiFaixa6m1a) return lista
+    const copia = [...lista]
+    const idxPos6m = copia.findIndex((item) => /1\s*[-–a]\s*3|1\s*ano|>\s*1|mais\s*de\s*1/i.test(item.faixaTempoCasa))
+    const faixaZero = { faixaTempoCasa: '6m–1 ano', quantidadeAcidentes: 0, percentual: 0 }
+    if (idxPos6m >= 0) {
+      copia.splice(idxPos6m, 0, faixaZero)
+    } else {
+      copia.push(faixaZero)
+    }
+    return copia
+  }, [dados])
 
   const inputCls =
     'mt-1 block w-full rounded-xl border border-line bg-card px-3 py-2 text-sm font-mono tabular-nums text-main outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20'
@@ -415,7 +488,7 @@ export default function Dashboard() {
           <span>{erro}</span>
           <button
             type="button"
-            onClick={() => void carregarDashboard(dataInicio, dataFim)}
+            onClick={() => void carregarDashboard(dataInicio, dataFim, true)}
             className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
             <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -573,7 +646,11 @@ export default function Dashboard() {
 
                 <p
                   className={`mt-1.5 text-xs tabular-nums ${
-                    kpi.subtituloRisco ? 'font-semibold text-risk' : 'text-muted'
+                    kpi.subtituloTom === 'risco'
+                      ? 'font-semibold text-risk'
+                      : kpi.subtituloTom === 'sucesso'
+                        ? 'font-semibold text-success'
+                        : 'text-muted'
                   }`}
                 >
                   {kpi.subtitulo}
@@ -685,7 +762,7 @@ export default function Dashboard() {
               <p className="font-semibold">{erroConsultas}</p>
               <button
                 type="button"
-                onClick={() => void carregarAgenda()}
+                onClick={() => void carregarAgenda(true)}
                 className="btn-action group mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
               >
                 <RefreshCw className="h-3 w-3 transition-transform duration-200 group-hover:rotate-45" />
@@ -794,7 +871,7 @@ export default function Dashboard() {
                 <YAxis
                   type="category"
                   dataKey="nomeSetor"
-                  width={145}
+                  width={larguraEixoSetores}
                   tick={{ fontSize: 12, fill: cores.eixo }}
                   axisLine={false}
                   tickLine={false}
@@ -926,7 +1003,7 @@ export default function Dashboard() {
                   <div key={item.turno} className="rounded-2xl border border-line bg-subcard p-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="inline-flex items-center rounded-full bg-card px-2.5 py-0.5 font-bold text-main">
-                        Turno {item.turno}
+                        {formatarTurno(item.turno)}
                       </span>
                       <span className="font-mono font-bold text-main tabular-nums">
                         {formatarNumero(item.totalAcidentes)}{' '}

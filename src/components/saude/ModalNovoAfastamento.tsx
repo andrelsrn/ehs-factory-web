@@ -186,7 +186,7 @@ export function ModalNovoAfastamento({ aberto, onFechar, onSucesso }: ModalNovoA
                 <IconBox icon={CalendarX} cor="amber" />
                 <div>
                   <h2 id="titulo-modal-novo-afastamento" className="text-lg font-bold tracking-tight text-main">
-                    Registrar Afastamento Médico
+                    Novo afastamento
                   </h2>
                   <p className="text-xs text-muted">
                     Controle de atestados, vínculo com acidentes, LGPD (CID-10) e encaminhamento INSS.

@@ -20,11 +20,16 @@ import {
   X,
 } from 'lucide-react'
 import {
+  cacheKeyAfastamentos,
+  cacheKeyColaboradores,
+  cacheKeyConsultas,
+  cacheKeyEquipeMedica,
   getAfastamentos,
   getColaboradores,
   getConsultas,
   getEquipeMedica,
   getErrorMessage,
+  peekCache,
 } from '../services/api'
 import type {
   Afastamento,
@@ -32,6 +37,7 @@ import type {
   ConsultaOcupacional,
   EspecialidadeMedica,
   MembroEquipeMedica,
+  Page,
   StatusConsulta,
   TipoConsulta,
 } from '../services/api'
@@ -62,7 +68,9 @@ import { formatarDataHoraBr } from '../utils/acidentes'
 import {
   STATUS_COLABORADOR_LABEL,
   STATUS_COLABORADOR_TOM,
+  avaliarSituacaoAfastamento,
   formatarDataBr,
+  formatarTurno,
 } from '../utils/colaboradores'
 import { formatarDias, formatarNumero, pluralizar } from '../utils/format'
 
@@ -92,24 +100,42 @@ export default function SaudeOcupacional() {
   })
 
   // Estado: Equipe Médica
-  const [equipe, setEquipe] = useState<MembroEquipeMedica[]>([])
-  const [carregandoEquipe, setCarregandoEquipe] = useState(true)
+  const [equipe, setEquipe] = useState<MembroEquipeMedica[]>(
+    () => peekCache<MembroEquipeMedica[]>(cacheKeyEquipeMedica()) ?? []
+  )
+  const [carregandoEquipe, setCarregandoEquipe] = useState<boolean>(
+    () => peekCache<MembroEquipeMedica[]>(cacheKeyEquipeMedica()) === null
+  )
   const [erroEquipe, setErroEquipe] = useState<string | null>(null)
 
   // Estado: Consultas & ASOs
-  const [consultas, setConsultas] = useState<ConsultaOcupacional[]>([])
-  const [carregandoConsultas, setCarregandoConsultas] = useState(true)
+  const [consultas, setConsultas] = useState<ConsultaOcupacional[]>(() => {
+    const cached = peekCache<ConsultaOcupacional[]>(cacheKeyConsultas())
+    return cached ? [...cached].sort((a, b) => (b.agendadaPara ?? '').localeCompare(a.agendadaPara ?? '')) : []
+  })
+  const [carregandoConsultas, setCarregandoConsultas] = useState<boolean>(
+    () => peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) === null
+  )
   const [erroConsultas, setErroConsultas] = useState<string | null>(null)
 
   // Estado: Colaboradores & Candidatos (PRE_ADMISSION / UNFIT_ADMISSION)
-  const [colaboradores, setColaboradores] = useState<Colaborador[]>([])
-  const [carregandoColab, setCarregandoColab] = useState(true)
+  const [colaboradores, setColaboradores] = useState<Colaborador[]>(
+    () => peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: 1000 }))?.content ?? []
+  )
+  const [carregandoColab, setCarregandoColab] = useState<boolean>(
+    () => peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: 1000 })) === null
+  )
   const [erroColab, setErroColab] = useState<string | null>(null)
 
   // Estado: Afastamentos & LGPD
   const [visaoMedica, setVisaoMedica] = useState(false)
-  const [afastamentos, setAfastamentos] = useState<Afastamento[]>([])
-  const [carregandoAfastamentos, setCarregandoAfastamentos] = useState(true)
+  const [afastamentos, setAfastamentos] = useState<Afastamento[]>(() => {
+    const cached = peekCache<Afastamento[]>(cacheKeyAfastamentos(false))
+    return cached ? [...cached].sort((a, b) => (b.dataInicio ?? '').localeCompare(a.dataInicio ?? '')) : []
+  })
+  const [carregandoAfastamentos, setCarregandoAfastamentos] = useState<boolean>(
+    () => peekCache<Afastamento[]>(cacheKeyAfastamentos(false)) === null
+  )
   const [erroAfastamentos, setErroAfastamentos] = useState<string | null>(null)
 
   // Filtros locais por aba (inicializados via query params)
@@ -139,11 +165,12 @@ export default function SaudeOcupacional() {
   const [modalProfissionalAberto, setModalProfissionalAberto] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarEquipe = useCallback(async () => {
-    setCarregandoEquipe(true)
+  const carregarEquipe = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<MembroEquipeMedica[]>(cacheKeyEquipeMedica()) !== null
+    if (!temCache) setCarregandoEquipe(true)
     setErroEquipe(null)
     try {
-      setEquipe(await getEquipeMedica())
+      setEquipe(await getEquipeMedica(forcar))
     } catch (e) {
       setErroEquipe(getErrorMessage(e))
     } finally {
@@ -151,11 +178,12 @@ export default function SaudeOcupacional() {
     }
   }, [])
 
-  const carregarConsultas = useCallback(async () => {
-    setCarregandoConsultas(true)
+  const carregarConsultas = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) !== null
+    if (!temCache) setCarregandoConsultas(true)
     setErroConsultas(null)
     try {
-      const lista = await getConsultas()
+      const lista = await getConsultas(forcar)
       const ordenada = [...lista].sort((a, b) => (b.agendadaPara ?? '').localeCompare(a.agendadaPara ?? ''))
       setConsultas(ordenada)
     } catch (e) {
@@ -165,11 +193,13 @@ export default function SaudeOcupacional() {
     }
   }, [])
 
-  const carregarColaboradores = useCallback(async (): Promise<Colaborador[]> => {
-    setCarregandoColab(true)
+  const carregarColaboradores = useCallback(async (forcar = false): Promise<Colaborador[]> => {
+    const temCache =
+      !forcar && peekCache<Page<Colaborador>>(cacheKeyColaboradores({ page: 0, size: 1000 })) !== null
+    if (!temCache) setCarregandoColab(true)
     setErroColab(null)
     try {
-      const pag = await getColaboradores({ page: 0, size: 1000 })
+      const pag = await getColaboradores({ page: 0, size: 1000 }, forcar)
       const lista = pag.content ?? []
       setColaboradores(lista)
       return lista
@@ -181,11 +211,12 @@ export default function SaudeOcupacional() {
     }
   }, [])
 
-  const carregarAfastamentos = useCallback(async (exibirCid: boolean) => {
-    setCarregandoAfastamentos(true)
+  const carregarAfastamentos = useCallback(async (exibirCid: boolean, forcar = false) => {
+    const temCache = !forcar && peekCache<Afastamento[]>(cacheKeyAfastamentos(exibirCid)) !== null
+    if (!temCache) setCarregandoAfastamentos(true)
     setErroAfastamentos(null)
     try {
-      const lista = await getAfastamentos(exibirCid)
+      const lista = await getAfastamentos(exibirCid, forcar)
       const ordenada = [...lista].sort((a, b) => (b.dataInicio ?? '').localeCompare(a.dataInicio ?? ''))
       setAfastamentos(ordenada)
     } catch (e) {
@@ -246,7 +277,7 @@ export default function SaudeOcupacional() {
   )
 
   const resumo = useMemo(() => {
-    const agendadas = consultas.filter((c) => c.status === 'SCHEDULED').length
+    const agendadasFuturas = consultas.filter((c) => c.status === 'SCHEDULED' && !isConsultaVencida(c)).length
     const vencidas = consultas.filter((c) => isConsultaVencida(c)).length
     const concluidas = consultas.filter((c) => c.status === 'COMPLETED').length
     const aptos = consultas.filter(
@@ -256,7 +287,7 @@ export default function SaudeOcupacional() {
     const diasPerdidos = afastamentos.reduce((acc, a) => acc + (a.totalDias ?? 0), 0)
     const inss = afastamentos.filter((a) => a.encaminhamentoInss).length
     const equipeAtiva = equipe.filter((m) => m.ativo !== false).length
-    return { agendadas, vencidas, concluidas, aptos, preAdmissao, diasPerdidos, inss, equipeAtiva }
+    return { agendadasFuturas, vencidas, concluidas, aptos, preAdmissao, diasPerdidos, inss, equipeAtiva }
   }, [consultas, candidatos, afastamentos, equipe])
 
   // Listas filtradas
@@ -266,6 +297,8 @@ export default function SaudeOcupacional() {
       if (tipoConsultaFiltro && c.tipoConsulta !== tipoConsultaFiltro) return false
       if (statusConsultaFiltro === 'OVERDUE') {
         if (!isConsultaVencida(c)) return false
+      } else if (statusConsultaFiltro === 'SCHEDULED') {
+        if (c.status !== 'SCHEDULED' || isConsultaVencida(c)) return false
       } else if (statusConsultaFiltro && c.status !== statusConsultaFiltro) {
         return false
       }
@@ -460,7 +493,7 @@ export default function SaudeOcupacional() {
             className="btn-action inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
-            Registrar Afastamento
+            Novo afastamento
           </button>
         )}
         {abaAtiva === 'EQUIPE' && (
@@ -499,10 +532,10 @@ export default function SaudeOcupacional() {
                   {cardAgendadasAtivo && <SeloFiltroAtivo destaque />}
                 </div>
                 <p className="mt-3 text-[12.5px] font-semibold text-[var(--featured-label)]">
-                  Consultas Agendadas
+                  Agendadas (futuras)
                 </p>
                 <p className="mt-1 text-[30px] font-bold tracking-tight text-white tabular-nums">
-                  {formatarNumero(resumo.agendadas)}
+                  {formatarNumero(resumo.agendadasFuturas)}
                 </p>
               </div>
               <p className="mt-2 text-xs text-[var(--featured-label)] tabular-nums">
@@ -723,7 +756,7 @@ export default function SaudeOcupacional() {
                   className={inputCls}
                 >
                   <option value="">Todos os status</option>
-                  <option value="SCHEDULED">Agendada</option>
+                  <option value="SCHEDULED">Agendada (futura)</option>
                   <option value="OVERDUE">Vencida</option>
                   <option value="COMPLETED">Concluída</option>
                   <option value="CANCELED">Cancelada</option>
@@ -779,7 +812,7 @@ export default function SaudeOcupacional() {
               <span>{erroConsultas}</span>
               <button
                 type="button"
-                onClick={() => void carregarConsultas()}
+                onClick={() => void carregarConsultas(true)}
                 className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -1036,7 +1069,7 @@ export default function SaudeOcupacional() {
               <span>{erroColab}</span>
               <button
                 type="button"
-                onClick={() => void carregarColaboradores()}
+                onClick={() => void carregarColaboradores(true)}
                 className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -1130,7 +1163,7 @@ export default function SaudeOcupacional() {
                         </td>
                         <td className="px-5 py-3.5 text-sm text-body">{cand.cargo}</td>
                         <td className="px-5 py-3.5 text-sm text-body">
-                          {cand.nomeSetor} · <span className="font-semibold text-main">{cand.turno}</span>
+                          {cand.nomeSetor} · <span className="font-semibold text-main">{formatarTurno(cand.turno)}</span>
                         </td>
                         <td className="px-5 py-3.5">
                           <Badge tom={STATUS_COLABORADOR_TOM[cand.status]}>
@@ -1183,8 +1216,17 @@ export default function SaudeOcupacional() {
                 )}
               </div>
 
-              {/* Filtro INSS + Toggle LGPD — Visão Médica */}
+              {/* Ação Novo afastamento + Filtro INSS + Toggle LGPD — Visão Médica */}
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setModalAfastamentoAberto(true)}
+                  className="btn-action inline-flex items-center gap-1.5 rounded-full bg-anchor px-4 py-2 text-xs font-bold text-anchor-text hover:opacity-95"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Novo afastamento</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1268,7 +1310,7 @@ export default function SaudeOcupacional() {
               <span>{erroAfastamentos}</span>
               <button
                 type="button"
-                onClick={() => void carregarAfastamentos(visaoMedica)}
+                onClick={() => void carregarAfastamentos(visaoMedica, true)}
                 className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -1330,6 +1372,14 @@ export default function SaudeOcupacional() {
                         <div className="flex flex-col items-center gap-2 text-muted">
                           <CalendarX className="h-8 w-8 opacity-50" />
                           <p className="text-sm font-medium">Nenhum afastamento encontrado</p>
+                          <button
+                            type="button"
+                            onClick={() => setModalAfastamentoAberto(true)}
+                            className="btn-action mt-1 inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Novo afastamento
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1337,13 +1387,21 @@ export default function SaudeOcupacional() {
 
                   {!carregandoAfastamentos &&
                     afastamentosFiltrados.map((af) => {
-                      const restritoLgpd = af.codigoCid10 === 'RESTRITO_LGPD'
+                      const restritoLgpd = af.codigoCid10 === 'RESTRITO_LGPD' || (!visaoMedica && Boolean(af.codigoCid10))
+                      const situacao = avaliarSituacaoAfastamento(af)
                       return (
                         <tr
                           key={af.id}
                           className="border-b border-line transition-colors last:border-b-0 hover:bg-subcard/70"
                         >
-                          <td className="px-5 py-3.5 text-sm font-semibold text-main">{af.nomeColaborador}</td>
+                          <td className="px-5 py-3.5">
+                            <p className="text-sm font-semibold text-main">{af.nomeColaborador}</p>
+                            <div className="mt-1">
+                              {situacao === 'VIGENTE' && <Badge tom="alerta">Afastado</Badge>}
+                              {situacao === 'ENCERRADO' && <Badge tom="sucesso">Ativo (retornou)</Badge>}
+                              {situacao === 'PROGRAMADO' && <Badge tom="info">Programado</Badge>}
+                            </div>
+                          </td>
                           <td className="px-5 py-3.5 text-sm text-body">{af.setorColaborador}</td>
                           <td className="px-5 py-3.5 text-sm font-medium text-main tabular-nums">
                             {formatarDataBr(af.dataInicio)} até {formatarDataBr(af.dataFim)}
@@ -1355,7 +1413,7 @@ export default function SaudeOcupacional() {
                             {restritoLgpd ? (
                               <Badge tom="neutro">
                                 <Lock className="mr-1 h-3 w-3" />
-                                RESTRITO_LGPD
+                                Restrito (LGPD)
                               </Badge>
                             ) : af.codigoCid10 ? (
                               <span className="inline-flex rounded-lg bg-subcard px-2.5 py-1 font-mono text-xs font-semibold text-main">
@@ -1367,9 +1425,11 @@ export default function SaudeOcupacional() {
                           </td>
                           <td className="px-5 py-3.5">
                             {af.encaminhamentoInss ? (
-                              <Badge tom="perigo">
+                              <Badge tom={situacao === 'VIGENTE' ? 'perigo' : 'neutro'}>
                                 <ShieldAlert className="mr-1 h-3 w-3" />
-                                Encaminhado INSS (&gt; 15 dias)
+                                {situacao === 'VIGENTE'
+                                  ? 'Encaminhado INSS (> 15 dias)'
+                                  : 'Teve INSS (> 15 dias)'}
                               </Badge>
                             ) : (
                               <Badge tom="sucesso">Não requerido</Badge>
@@ -1452,7 +1512,7 @@ export default function SaudeOcupacional() {
               <span>{erroEquipe}</span>
               <button
                 type="button"
-                onClick={() => void carregarEquipe()}
+                onClick={() => void carregarEquipe(true)}
                 className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -1587,6 +1647,13 @@ export default function SaudeOcupacional() {
         onFechar={() => setModalAfastamentoAberto(false)}
         onSucesso={(af) => {
           const diasTexto = formatarDias(af.totalDias)
+          const itemLista: Afastamento =
+            !visaoMedica && af.codigoCid10 ? { ...af, codigoCid10: 'RESTRITO_LGPD' } : af
+          setAfastamentos((prev) =>
+            [itemLista, ...prev.filter((item) => item.id !== af.id)].sort((a, b) =>
+              (b.dataInicio ?? '').localeCompare(a.dataInicio ?? '')
+            )
+          )
           setToast(
             af.encaminhamentoInss
               ? `Afastamento de ${af.nomeColaborador} registrado (${diasTexto} · Encaminhamento INSS).`

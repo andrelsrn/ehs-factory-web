@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Briefcase, Building2, Calendar, Clock, FileHeart, Hash, Pencil, RefreshCw, User, X } from 'lucide-react'
 import { getColaboradorPorId, getErrorMessage } from '../../services/api'
-import type { Colaborador } from '../../services/api'
+import type { Colaborador, StatusColaborador } from '../../services/api'
 import { Badge } from '../ui/Badge'
 import { IconBox } from '../ui/IconBox'
 import { Skeleton } from '../ui/Skeleton'
@@ -11,16 +11,23 @@ import {
   STATUS_COLABORADOR_LABEL,
   STATUS_COLABORADOR_TOM,
   formatarDataBr,
+  formatarTurno,
 } from '../../utils/colaboradores'
 import { formatarDias } from '../../utils/format'
 
 interface DrawerDetalhesColaboradorProps {
   colaboradorId: string | null
+  statusEfetivo?: StatusColaborador
   onFechar: () => void
   onEditar: (colaborador: Colaborador) => void
 }
 
-export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }: DrawerDetalhesColaboradorProps) {
+export function DrawerDetalhesColaborador({
+  colaboradorId,
+  statusEfetivo,
+  onFechar,
+  onEditar,
+}: DrawerDetalhesColaboradorProps) {
   const navigate = useNavigate()
   const [colaborador, setColaborador] = useState<Colaborador | null>(null)
   const [carregando, setCarregando] = useState(false)
@@ -134,8 +141,8 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                           {colaborador.matricula ?? 'Sem matrícula'}
                         </p>
                       </div>
-                      <Badge tom={STATUS_COLABORADOR_TOM[colaborador.status]}>
-                        {STATUS_COLABORADOR_LABEL[colaborador.status]}
+                      <Badge tom={STATUS_COLABORADOR_TOM[statusEfetivo ?? colaborador.status]}>
+                        {STATUS_COLABORADOR_LABEL[statusEfetivo ?? colaborador.status]}
                       </Badge>
                     </div>
                   </div>
@@ -161,7 +168,7 @@ export function DrawerDetalhesColaborador({ colaboradorId, onFechar, onEditar }:
                       <IconBox icon={Clock} cor="amber" />
                       <div className="min-w-0">
                         <dt className="text-xs font-medium uppercase tracking-wide text-muted">Turno</dt>
-                        <dd className="mt-0.5 text-sm font-semibold text-main">{colaborador.turno}</dd>
+                        <dd className="mt-0.5 text-sm font-semibold text-main">{formatarTurno(colaborador.turno)}</dd>
                       </div>
                     </div>
 

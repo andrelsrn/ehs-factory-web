@@ -16,12 +16,20 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react'
-import { getEntregasEpiVencendo, getEpis, getErrorMessage } from '../services/api'
+import {
+  cacheKeyEntregasVencendo,
+  cacheKeyEpis,
+  getEntregasEpiVencendo,
+  getEpis,
+  getErrorMessage,
+  peekCache,
+} from '../services/api'
 import type { EntregaEpi, Epi } from '../services/api'
 import { Badge } from '../components/ui/Badge'
 import { Card, CardHeader, SeloFiltroAtivo } from '../components/ui/Card'
 import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
+import { PaginacaoTabela } from '../components/ui/PaginacaoTabela'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoEpi } from '../components/epis/ModalNovoEpi'
@@ -37,22 +45,29 @@ import {
 import { formatarDataBr } from '../utils/colaboradores'
 import { formatarDias, formatarNumero, formatarUnidades, pluralizar } from '../utils/format'
 
-type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_VENCIDO' | 'CA_ALERTA' | 'ESTOQUE_BAIXO'
+type FiltroCatalogo = 'TODOS' | 'CA_VALIDO' | 'CA_VENCIDO' | 'CA_VENCENDO_30D' | 'ESTOQUE_BAIXO'
 type FiltroAlertasEntrega = 'TODAS' | 'VENCENDO' | 'ATRASADAS'
 type FocoSecaoEpi = 'CATALOGO' | 'ALERTAS'
+const TAMANHO_PAGINA_EPIS = 10
 
 export default function Epis() {
   const [searchParams, setSearchParams] = useSearchParams()
   const alertasRef = useRef<HTMLDivElement | null>(null)
   const catalogoRef = useRef<HTMLDivElement | null>(null)
 
-  const [epis, setEpis] = useState<Epi[]>([])
-  const [carregandoEpis, setCarregandoEpis] = useState(true)
+  const [epis, setEpis] = useState<Epi[]>(() => peekCache<Epi[]>(cacheKeyEpis()) ?? [])
+  const [carregandoEpis, setCarregandoEpis] = useState<boolean>(
+    () => peekCache<Epi[]>(cacheKeyEpis()) === null
+  )
   const [erroEpis, setErroEpis] = useState<string | null>(null)
 
   const [diasAlerta, setDiasAlerta] = useState<15 | 30>(15)
-  const [entregasVencendo, setEntregasVencendo] = useState<EntregaEpi[]>([])
-  const [carregandoVencendo, setCarregandoVencendo] = useState(true)
+  const [entregasVencendo, setEntregasVencendo] = useState<EntregaEpi[]>(
+    () => peekCache<EntregaEpi[]>(cacheKeyEntregasVencendo(15)) ?? []
+  )
+  const [carregandoVencendo, setCarregandoVencendo] = useState<boolean>(
+    () => peekCache<EntregaEpi[]>(cacheKeyEntregasVencendo(15)) === null
+  )
   const [erroVencendo, setErroVencendo] = useState<string | null>(null)
 
   // Foco e filtros sincronizados com query params (?filtro=vencendo | atrasados | ca_vencido | estoque_baixo)
@@ -69,6 +84,7 @@ export default function Epis() {
 
   // Busca e filtro do catálogo
   const [busca, setBusca] = useState('')
+  const [pagina, setPagina] = useState(0)
   const [filtro, setFiltro] = useState<FiltroCatalogo>(() => {
     const f = (searchParams.get('filtro') ?? '').toLowerCase()
     if (f === 'ca_vencido') return 'CA_VENCIDO'
@@ -82,11 +98,12 @@ export default function Epis() {
   const [epiPreSelecionado, setEpiPreSelecionado] = useState('')
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarCatalogo = useCallback(async () => {
-    setCarregandoEpis(true)
+  const carregarCatalogo = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<Epi[]>(cacheKeyEpis()) !== null
+    if (!temCache) setCarregandoEpis(true)
     setErroEpis(null)
     try {
-      setEpis(await getEpis())
+      setEpis(await getEpis(forcar))
     } catch (e) {
       setErroEpis(getErrorMessage(e))
     } finally {
@@ -94,11 +111,12 @@ export default function Epis() {
     }
   }, [])
 
-  const carregarAlertasTroca = useCallback(async (dias: number) => {
-    setCarregandoVencendo(true)
+  const carregarAlertasTroca = useCallback(async (dias: number, forcar = false) => {
+    const temCache = !forcar && peekCache<EntregaEpi[]>(cacheKeyEntregasVencendo(dias)) !== null
+    if (!temCache) setCarregandoVencendo(true)
     setErroVencendo(null)
     try {
-      setEntregasVencendo(await getEntregasEpiVencendo(dias))
+      setEntregasVencendo(await getEntregasEpiVencendo(dias, forcar))
     } catch (e) {
       setErroVencendo(getErrorMessage(e))
     } finally {
@@ -124,9 +142,11 @@ export default function Epis() {
     const totalUnidades = epis.reduce((acc, item) => acc + item.quantidadeEstoque, 0)
     const semEstoque = epis.filter((item) => item.quantidadeEstoque <= 0).length
     const estoqueBaixo = epis.filter((item) => item.quantidadeEstoque <= 10).length
-    const casEmAlerta = epis.filter((item) => avaliarValidadeCa(item).vencidoOuProximo).length
     const casVencidos = epis.filter((item) => isCaVencido(item)).length
-    return { totalUnidades, semEstoque, estoqueBaixo, casEmAlerta, casVencidos }
+    const casVencendo30d = epis.filter(
+      (item) => !isCaVencido(item) && avaliarValidadeCa(item).vencidoOuProximo
+    ).length
+    return { totalUnidades, semEstoque, estoqueBaixo, casVencidos, casVencendo30d }
   }, [epis])
 
   const entregasOrdenadas = useMemo(
@@ -160,13 +180,20 @@ export default function Epis() {
       const statusCa = avaliarValidadeCa(epi)
       if (filtro === 'CA_VALIDO' && statusCa.vencidoOuProximo) return false
       if (filtro === 'CA_VENCIDO' && !isCaVencido(epi)) return false
-      if (filtro === 'CA_ALERTA' && !statusCa.vencidoOuProximo) return false
+      if (filtro === 'CA_VENCENDO_30D' && (isCaVencido(epi) || !statusCa.vencidoOuProximo)) return false
       if (filtro === 'ESTOQUE_BAIXO' && epi.quantidadeEstoque > 10) return false
 
       if (!termo) return true
       return epi.nome.toLowerCase().includes(termo) || epi.numeroCa.toLowerCase().includes(termo)
     })
   }, [epis, busca, filtro])
+
+  const totalPaginas = Math.max(1, Math.ceil(episFiltrados.length / TAMANHO_PAGINA_EPIS))
+  const paginaSegura = Math.min(pagina, totalPaginas - 1)
+  const episPagina = useMemo(() => {
+    const inicio = paginaSegura * TAMANHO_PAGINA_EPIS
+    return episFiltrados.slice(inicio, inicio + TAMANHO_PAGINA_EPIS)
+  }, [episFiltrados, paginaSegura])
 
   const temFiltroAtivo = Boolean(busca.trim() || filtro !== 'TODOS')
 
@@ -209,6 +236,7 @@ export default function Epis() {
   const limparFiltros = () => {
     setBusca('')
     setFiltro('TODOS')
+    setPagina(0)
     if (focoSecao === 'CATALOGO') atualizarParametroFiltro('')
   }
 
@@ -285,6 +313,7 @@ export default function Epis() {
       </div>
 
       {/* Resumo rápido — Cards interativos (Catálogo + Alertas de Entregas) */}
+      {(!erroEpis || epis.length > 0) && (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {carregandoEpis ? (
           Array.from({ length: 5 }, (_, i) => (
@@ -338,7 +367,7 @@ export default function Epis() {
                 </p>
               </div>
               <p className="mt-2 text-xs text-muted tabular-nums">
-                {pluralizar(resumo.casEmAlerta, 'CA em atenção (30 dias)', 'CAs em atenção (30 dias)')}
+                {pluralizar(resumo.casVencendo30d, 'vencendo em 30 dias', 'vencendo em 30 dias')}
               </p>
             </Card>
 
@@ -429,6 +458,7 @@ export default function Epis() {
           </>
         )}
       </div>
+      )}
 
       {/* Alertas de Troca Preventiva NR-06 em destaque no topo (/entregas-epi/vencendo) */}
       <div ref={alertasRef} className="min-w-0 scroll-mt-4">
@@ -497,7 +527,7 @@ export default function Epis() {
             <span>{erroVencendo}</span>
             <button
               type="button"
-              onClick={() => void carregarAlertasTroca(diasAlerta)}
+              onClick={() => void carregarAlertasTroca(diasAlerta, true)}
               className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
             >
               <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -632,7 +662,10 @@ export default function Epis() {
             <input
               type="text"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                setPagina(0)
+              }}
               placeholder="Buscar por nome do EPI ou número do CA..."
               aria-label="Buscar por nome do EPI ou número do CA"
               className={`${inputCls} pr-9 pl-10`}
@@ -666,7 +699,7 @@ export default function Epis() {
               <option value="TODOS">Todos os EPIs</option>
               <option value="CA_VALIDO">Somente CA válido</option>
               <option value="CA_VENCIDO">Somente CA vencido</option>
-              <option value="CA_ALERTA">CA vencido ou vencendo em 30 dias</option>
+              <option value="CA_VENCENDO_30D">CA vencendo em 30 dias</option>
               <option value="ESTOQUE_BAIXO">Estoque baixo (≤ 10 un.)</option>
             </select>
           </div>
@@ -715,7 +748,7 @@ export default function Epis() {
           <span>{erroEpis}</span>
           <button
             type="button"
-            onClick={() => void carregarCatalogo()}
+            onClick={() => void carregarCatalogo(true)}
             className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
             <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -795,7 +828,7 @@ export default function Epis() {
               )}
 
               {!carregandoEpis &&
-                episFiltrados.map((epi) => {
+                episPagina.map((epi) => {
                   const statusCa = avaliarValidadeCa(epi)
                   const caBloqueado = isCaVencido(epi)
                   const semEstoque = epi.quantidadeEstoque <= 0
@@ -869,6 +902,16 @@ export default function Epis() {
             </tbody>
           </table>
         </TabelaResponsiva>
+
+        <PaginacaoTabela
+          carregando={carregandoEpis}
+          paginaAtual={paginaSegura}
+          totalPaginas={totalPaginas}
+          totalItens={episFiltrados.length}
+          rotuloSingular="equipamento"
+          rotuloPlural="equipamentos"
+          onMudarPagina={setPagina}
+        />
       </Card>
       </div>
 

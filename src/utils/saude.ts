@@ -134,12 +134,21 @@ const ROTULOS_DADOS: Record<string, string> = {
 const VALORES_TRADUZIDOS: Record<string, string> = {
   ADMISSIONAL: 'Admissional',
   PERIODICO: 'Periódico',
-  RETORNO: 'Retorno ao Trabalho',
+  RETORNO: 'Retorno ao trabalho',
+  RETORNO_TRABALHO: 'Retorno ao trabalho',
+  RETORNO_POS_ACIDENTE: 'Retorno pós-acidente',
+  MUDANCA_FUNCAO: 'Mudança de função',
+  DEMISSIONAL: 'Demissional',
+  AVALIACAO_PSICOSSOCIAL: 'Avaliação psicossocial',
+  RESTRITO_LGPD: 'Restrito (LGPD)',
   NORMAL: 'Normal',
   ALTERADO: 'Alterado',
-  ALTERADO_LEVE: 'Alteração Leve',
-  ALTERADO_MODERADO: 'Alteração Moderada',
-  ALTERADO_SEVERO: 'Alteração Severa',
+  ALTERADO_LEVE: 'Alteração leve',
+  ALTERADO_MODERADO: 'Alteração moderada',
+  ALTERADO_SEVERO: 'Alteração severa',
+  APTO: 'Apto',
+  INAPTO: 'Inapto',
+  APTO_COM_RESTRICOES: 'Apto com restrições',
 }
 
 export function rotuloCampoEstruturado(chave: string): string {
@@ -151,7 +160,15 @@ export function rotuloCampoEstruturado(chave: string): string {
 function formatarPrimitivo(v: PrimitivoEstruturado): string {
   if (v === null || v === undefined || v === '') return '—'
   if (typeof v === 'boolean') return v ? 'Sim' : 'Não'
-  if (typeof v === 'string' && VALORES_TRADUZIDOS[v]) return VALORES_TRADUZIDOS[v]
+  if (typeof v === 'string') {
+    const chave = v.trim().toUpperCase()
+    if (VALORES_TRADUZIDOS[chave]) return VALORES_TRADUZIDOS[chave]
+    // Fallback para qualquer enum em UPPER_SNAKE_CASE não mapeado
+    if (/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(v.trim())) {
+      const frase = v.trim().toLowerCase().replace(/_/g, ' ')
+      return frase.charAt(0).toUpperCase() + frase.slice(1)
+    }
+  }
   return String(v)
 }
 

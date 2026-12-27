@@ -13,12 +13,20 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { getAcidentes, getErrorMessage, getSetores } from '../services/api'
+import {
+  cacheKeyAcidentes,
+  cacheKeySetores,
+  getAcidentes,
+  getErrorMessage,
+  getSetores,
+  peekCache,
+} from '../services/api'
 import type { Acidente, GravidadeAcidente, Setor, TipoAcidente } from '../services/api'
 import { Badge } from '../components/ui/Badge'
 import { Card, SeloFiltroAtivo } from '../components/ui/Card'
 import { rolarParaSecao } from '../utils/scroll'
 import { IconBox } from '../components/ui/IconBox'
+import { PaginacaoTabela } from '../components/ui/PaginacaoTabela'
 import { Skeleton } from '../components/ui/Skeleton'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoAcidente } from '../components/acidentes/ModalNovoAcidente'
@@ -36,18 +44,23 @@ import { formatarNumero, pluralizar } from '../utils/format'
 
 const TIPOS_ACIDENTE_VALIDOS: ReadonlyArray<TipoAcidente> = ['TYPICAL', 'COMMUTE', 'NEAR_MISS']
 const GRAVIDADES_VALIDAS: ReadonlyArray<GravidadeAcidente> = ['WITHOUT_LEAVE', 'WITH_LEAVE', 'FATAL']
+const TAMANHO_PAGINA_ACIDENTES = 10
 
 export default function Acidentes() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabelaRef = useRef<HTMLDivElement | null>(null)
 
-  const [acidentes, setAcidentes] = useState<Acidente[]>([])
-  const [setores, setSetores] = useState<Setor[]>([])
-  const [carregando, setCarregando] = useState(true)
+  const [acidentes, setAcidentes] = useState<Acidente[]>(() => {
+    const cached = peekCache<Acidente[]>(cacheKeyAcidentes())
+    return cached ? [...cached].sort((a, b) => b.dataHoraOcorrencia.localeCompare(a.dataHoraOcorrencia)) : []
+  })
+  const [setores, setSetores] = useState<Setor[]>(() => peekCache<Setor[]>(cacheKeySetores()) ?? [])
+  const [carregando, setCarregando] = useState<boolean>(() => peekCache<Acidente[]>(cacheKeyAcidentes()) === null)
   const [erro, setErro] = useState<string | null>(null)
 
   // Filtros inicializados a partir da URL (?tipo=WITH_LEAVE | ACIDENTES | NEAR_MISS | ... e ?gravidade=...)
   const [busca, setBusca] = useState('')
+  const [pagina, setPagina] = useState(0)
   const [somenteAcidentes, setSomenteAcidentes] = useState<boolean>(() => {
     const t = (searchParams.get('tipo') ?? '').toUpperCase()
     return t === 'ACIDENTES'
@@ -67,11 +80,12 @@ export default function Acidentes() {
   const [selecionado, setSelecionado] = useState<Acidente | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const carregarOcorrencias = useCallback(async () => {
-    setCarregando(true)
+  const carregarOcorrencias = useCallback(async (forcar = false) => {
+    const temCache = !forcar && peekCache<Acidente[]>(cacheKeyAcidentes()) !== null
+    if (!temCache) setCarregando(true)
     setErro(null)
     try {
-      const lista = await getAcidentes()
+      const lista = await getAcidentes(forcar)
       // Ordena do mais recente para o mais antigo
       const ordenada = [...lista].sort((a, b) => b.dataHoraOcorrencia.localeCompare(a.dataHoraOcorrencia))
       setAcidentes(ordenada)
@@ -126,6 +140,13 @@ export default function Acidentes() {
     })
   }, [acidentes, busca, somenteAcidentes, tipoFiltro, gravidadeFiltro, setorFiltro])
 
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / TAMANHO_PAGINA_ACIDENTES))
+  const paginaSegura = Math.min(pagina, totalPaginas - 1)
+  const itensPagina = useMemo(() => {
+    const inicio = paginaSegura * TAMANHO_PAGINA_ACIDENTES
+    return filtrados.slice(inicio, inicio + TAMANHO_PAGINA_ACIDENTES)
+  }, [filtrados, paginaSegura])
+
   const temFiltroAtivo = Boolean(
     busca.trim() || somenteAcidentes || tipoFiltro || gravidadeFiltro || setorFiltro
   )
@@ -154,6 +175,7 @@ export default function Acidentes() {
     setTipoFiltro('')
     setGravidadeFiltro('')
     setSetorFiltro('')
+    setPagina(0)
     setSearchParams({}, { replace: true })
   }
 
@@ -264,6 +286,7 @@ export default function Acidentes() {
       </div>
 
       {/* Cards de resumo */}
+      {(!erro || acidentes.length > 0) && (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {carregando ? (
           Array.from({ length: 4 }, (_, i) => (
@@ -359,6 +382,7 @@ export default function Acidentes() {
           </>
         )}
       </div>
+      )}
 
       {/* Barra de Busca e Filtros */}
       <Card className="min-w-0 p-4">
@@ -368,7 +392,10 @@ export default function Acidentes() {
             <input
               type="text"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                setPagina(0)
+              }}
               placeholder="Buscar por descrição, colaborador ou nº da CAT..."
               aria-label="Buscar por descrição, colaborador ou nº da CAT"
               className={`${inputCls} pr-9 pl-10`}
@@ -485,7 +512,7 @@ export default function Acidentes() {
           <span>{erro}</span>
           <button
             type="button"
-            onClick={() => void carregarOcorrencias()}
+            onClick={() => void carregarOcorrencias(true)}
             className="btn-action group inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-1.5 text-xs font-semibold text-main shadow-sm"
           >
             <RefreshCw className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-45" />
@@ -576,7 +603,7 @@ export default function Acidentes() {
               )}
 
               {!carregando &&
-                filtrados.map((item) => (
+                itensPagina.map((item) => (
                   <tr
                     key={item.id}
                     onClick={() => setSelecionado(item)}
@@ -634,6 +661,16 @@ export default function Acidentes() {
             </tbody>
           </table>
           </TabelaResponsiva>
+
+          <PaginacaoTabela
+            carregando={carregando}
+            paginaAtual={paginaSegura}
+            totalPaginas={totalPaginas}
+            totalItens={filtrados.length}
+            rotuloSingular="ocorrência"
+            rotuloPlural="ocorrências"
+            onMudarPagina={setPagina}
+          />
         </Card>
       </div>
 
