@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CalendarX,
@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Eye,
+  FileHeart,
   Pencil,
   Plus,
   RefreshCw,
@@ -36,6 +37,7 @@ import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { ModalNovoColaborador } from '../components/colaboradores/ModalNovoColaborador'
 import { ModalEditarColaborador } from '../components/colaboradores/ModalEditarColaborador'
 import { DrawerDetalhesColaborador } from '../components/colaboradores/DrawerDetalhesColaborador'
+import { useAuth } from '../contexts/auth'
 import {
   STATUS_COLABORADOR_LABEL,
   STATUS_COLABORADOR_TOM,
@@ -57,6 +59,10 @@ const STATUS_VALIDOS: ReadonlyArray<StatusColaborador> = [
 
 export default function Colaboradores() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  // SAUDE acessa a listagem apenas para consulta (sem cadastro/edição)
+  const somenteLeitura = user?.papel === 'SAUDE'
   const tabelaRef = useRef<HTMLDivElement | null>(null)
 
   const [todosColaboradores, setTodosColaboradores] = useState<Colaborador[]>(
@@ -250,14 +256,18 @@ export default function Colaboradores() {
           <h1 className="text-2xl font-bold tracking-tight text-main sm:text-[28px]">Colaboradores</h1>
           <p className="mt-0.5 text-sm text-body">Gestão de efetivo, turnos, setores e tempo de casa</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalAberto(true)}
-          className="btn-action inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Colaborador
-        </button>
+        {somenteLeitura ? (
+          <Badge tom="info">Modo leitura · Saúde</Badge>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setModalAberto(true)}
+            className="btn-action inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-2.5 text-[13px] font-bold text-anchor-text hover:opacity-95 sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Colaborador
+          </button>
+        )}
       </div>
 
       {/* Cards de KPI interativos */}
@@ -601,19 +611,35 @@ export default function Colaboradores() {
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            abrirEdicao(colab)
-                          }}
-                          title="Editar colaborador"
-                          aria-label={`Editar ${colab.nomeCompleto}`}
-                          className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main"
-                        >
-                          <Pencil className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-rotate-12" />
-                          Editar
-                        </button>
+                        {somenteLeitura ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/saude/prontuario/${colab.id}`)
+                            }}
+                            title="Abrir prontuário digital"
+                            aria-label={`Abrir prontuário de ${colab.nomeCompleto}`}
+                            className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main"
+                          >
+                            <FileHeart className="h-3.5 w-3.5 text-accent transition-transform duration-150 group-hover:scale-110" />
+                            Abrir Prontuário
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              abrirEdicao(colab)
+                            }}
+                            title="Editar colaborador"
+                            aria-label={`Editar ${colab.nomeCompleto}`}
+                            className="btn-table-action group inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-3 py-1.5 text-xs font-semibold text-main"
+                          >
+                            <Pencil className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-rotate-12" />
+                            Editar
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -676,20 +702,24 @@ export default function Colaboradores() {
         </Card>
       </div>
 
-      {/* Modais */}
-      <ModalNovoColaborador
-        aberto={modalAberto}
-        setores={setores}
-        onFechar={() => setModalAberto(false)}
-        onSucesso={aoCadastrarSucesso}
-      />
+      {/* Modais (cadastro/edição indisponíveis em modo leitura) */}
+      {!somenteLeitura && (
+        <>
+          <ModalNovoColaborador
+            aberto={modalAberto}
+            setores={setores}
+            onFechar={() => setModalAberto(false)}
+            onSucesso={aoCadastrarSucesso}
+          />
 
-      <ModalEditarColaborador
-        colaborador={editando}
-        setores={setores}
-        onFechar={() => setEditando(null)}
-        onSucesso={aoEditarSucesso}
-      />
+          <ModalEditarColaborador
+            colaborador={editando}
+            setores={setores}
+            onFechar={() => setEditando(null)}
+            onSucesso={aoEditarSucesso}
+          />
+        </>
+      )}
 
       <DrawerDetalhesColaborador
         colaboradorId={detalheId}
@@ -697,7 +727,7 @@ export default function Colaboradores() {
           detalheId ? colaboradoresComStatus.find((c) => c.id === detalheId)?.status : undefined
         }
         onFechar={() => setDetalheId(null)}
-        onEditar={abrirEdicao}
+        onEditar={somenteLeitura ? undefined : abrirEdicao}
       />
     </div>
   )

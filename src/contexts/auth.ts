@@ -50,7 +50,10 @@ export function podeAcessarRota(papel: PapelUsuario | undefined, destino: string
   const pathname = destino.split('?')[0]
 
   if (pathname === '/') return true
-  if (pathname === '/colaboradores' || pathname === '/epis' || pathname === '/kaizens') {
+  if (pathname === '/colaboradores') {
+    return papel === 'SEGURANCA' || papel === 'SAUDE'
+  }
+  if (pathname === '/epis' || pathname === '/kaizens') {
     return papel === 'SEGURANCA'
   }
   if (

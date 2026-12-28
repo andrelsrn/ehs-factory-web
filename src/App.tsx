@@ -25,9 +25,13 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
 
+            {/* Segurança (edição) e Saúde (somente leitura) */}
+            <Route element={<ProtectedRoute allowedRoles={['SEGURANCA', 'SAUDE']} />}>
+              <Route path="colaboradores" element={<Colaboradores />} />
+            </Route>
+
             {/* Exclusivo Segurança */}
             <Route element={<ProtectedRoute allowedRoles={['SEGURANCA']} />}>
-              <Route path="colaboradores" element={<Colaboradores />} />
               <Route path="epis" element={<Epis />} />
               <Route path="kaizens" element={<Kaizens />} />
             </Route>

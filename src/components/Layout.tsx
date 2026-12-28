@@ -31,7 +31,7 @@ interface ItemMenu {
 
 const itens: ItemMenu[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['SEGURANCA', 'SAUDE', 'SUPERVISOR'] },
-  { to: '/colaboradores', label: 'Colaboradores', icon: Users, roles: ['SEGURANCA'] },
+  { to: '/colaboradores', label: 'Colaboradores', icon: Users, roles: ['SEGURANCA', 'SAUDE'] },
   { to: '/epis', label: 'Controle de EPIs', icon: HardHat, roles: ['SEGURANCA'] },
   { to: '/acidentes', label: 'Acidentes', icon: AlertTriangle, roles: ['SEGURANCA', 'SUPERVISOR'] },
   { to: '/seguranca/piramide', label: 'Pirâmide de Bird', icon: Triangle, roles: ['SEGURANCA', 'SUPERVISOR'] },

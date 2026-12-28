@@ -21,7 +21,8 @@ interface DrawerDetalhesColaboradorProps {
   colaboradorId: string | null
   statusEfetivo?: StatusColaborador
   onFechar: () => void
-  onEditar: (colaborador: Colaborador) => void
+  /** Quando ausente, a ficha abre em modo somente leitura (sem botão Editar). */
+  onEditar?: (colaborador: Colaborador) => void
 }
 
 export function DrawerDetalhesColaborador({
@@ -248,7 +249,7 @@ export function DrawerDetalhesColaborador({
 
             {/* Rodapé */}
             <div className="flex items-center gap-3 border-t border-line px-6 py-4">
-              {colaborador && !carregando && (
+              {colaborador && !carregando && onEditar && (
                 <button
                   type="button"
                   onClick={() => onEditar(colaborador)}
