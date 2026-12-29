@@ -7,6 +7,7 @@ import {
   invalidarCache,
   limparSessaoLocal,
   loginApi,
+  tokenJwtExpirado,
 } from '../services/api'
 import type { LoginResponse, PapelUsuario, UsuarioAutenticado } from '../types/api'
 import { AuthContext, PAPEIS_VALIDOS } from './auth'
@@ -16,7 +17,8 @@ function lerSessaoInicial(): { token: string | null; user: UsuarioAutenticado | 
     const tokenSalvo = localStorage.getItem(ORBIS_TOKEN_KEY)
     const userSalvo = localStorage.getItem(ORBIS_USER_KEY)
 
-    if (!tokenSalvo || !userSalvo) {
+    if (!tokenSalvo || !userSalvo || tokenJwtExpirado(tokenSalvo)) {
+      if (tokenSalvo || userSalvo) limparSessaoLocal()
       return { token: null, user: null }
     }
 

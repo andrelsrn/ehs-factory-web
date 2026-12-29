@@ -74,11 +74,30 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+/** Decodifica o campo `exp` de um JWT sem dependências externas; retorna `true` se já expirou. */
+export function tokenJwtExpirado(token: string | null): boolean {
+  if (!token) return true
+  try {
+    const partes = token.split('.')
+    if (partes.length < 2) return false
+    const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown }
+    if (typeof payload.exp !== 'number') return false
+    return Date.now() >= payload.exp * 1000
+  } catch {
+    return true
+  }
+}
+
 function isErroSessaoInvalida(error: unknown): boolean {
   if (!isAxiosError<ProblemDetail>(error)) return false
   const status = error.response?.status
   if (status === 401) return true
   if (status === 403) {
+    const token = localStorage.getItem(ORBIS_TOKEN_KEY)
+    // 403 com token ausente ou JWT expirado no cliente sempre indica sessão inválida
+    if (!token || tokenJwtExpirado(token)) return true
     const texto = `${error.response?.data?.detail ?? ''} ${error.response?.data?.title ?? ''} ${error.message ?? ''}`
     return /token|expir|inv[aá]lid|jwt|sess[aã]o|autentica/i.test(texto)
   }
