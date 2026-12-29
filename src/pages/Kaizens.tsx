@@ -617,8 +617,10 @@ export default function Kaizens() {
 
               {!carregando &&
                 itensPagina.map((item) => {
+                  const isErgonomia = item.categoria === 'ERGONOMICS'
                   const temAntesOuDepois =
-                    item.pontuacaoErgonomicaAntes !== null || item.pontuacaoErgonomicaDepois !== null
+                    isErgonomia &&
+                    (item.pontuacaoErgonomicaAntes !== null || item.pontuacaoErgonomicaDepois !== null)
                   const reba = calcularReducaoReba(
                     item.pontuacaoErgonomicaAntes,
                     item.pontuacaoErgonomicaDepois

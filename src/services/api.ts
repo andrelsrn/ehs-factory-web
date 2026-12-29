@@ -74,10 +74,21 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+function isErroSessaoInvalida(error: unknown): boolean {
+  if (!isAxiosError<ProblemDetail>(error)) return false
+  const status = error.response?.status
+  if (status === 401) return true
+  if (status === 403) {
+    const texto = `${error.response?.data?.detail ?? ''} ${error.response?.data?.title ?? ''} ${error.message ?? ''}`
+    return /token|expir|inv[aá]lid|jwt|sess[aã]o|autentica/i.test(texto)
+  }
+  return false
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    if (isAxiosError(error) && error.response?.status === 401) {
+    if (isAxiosError(error) && isErroSessaoInvalida(error)) {
       const url = error.config?.url ?? ''
       const isLoginRequest = url.includes('/auth/login')
       if (!isLoginRequest) {
@@ -85,7 +96,7 @@ api.interceptors.response.use(
         if (path !== '/login' && !path.startsWith('/reportar')) {
           limparSessaoLocal()
           window.dispatchEvent(new Event(ORBIS_UNAUTHORIZED_EVENT))
-          window.location.assign('/login')
+          window.location.assign('/login?expirada=1')
         }
       }
     }

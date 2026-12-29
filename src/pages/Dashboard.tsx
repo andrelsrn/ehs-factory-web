@@ -325,6 +325,13 @@ export default function Dashboard() {
   }, [podeVerKaizens])
 
   const carregarAgenda = useCallback(async (forcar = false) => {
+    if (!podeVerSaude) {
+      setConsultas([])
+      setCarregandoConsultas(false)
+      setErroConsultas(null)
+      setAgendaRestrita(true)
+      return
+    }
     const temCache = !forcar && peekCache<ConsultaOcupacional[]>(cacheKeyConsultas()) !== null
     if (!temCache) setCarregandoConsultas(true)
     setErroConsultas(null)
@@ -341,7 +348,7 @@ export default function Dashboard() {
     } finally {
       setCarregandoConsultas(false)
     }
-  }, [])
+  }, [podeVerSaude])
 
   useEffect(() => {
     void carregarDashboard('', '')
@@ -362,8 +369,12 @@ export default function Dashboard() {
   }, [consultas, hojeData])
 
   const resumoOp = dados?.resumoOperacional
+  const mostrarAgenda = podeVerSaude && !agendaRestrita && resumoOp?.atendimentosHoje !== null
   const carregandoAtendimentosBadge = carregando && carregandoConsultas
-  const qtdAtendimentosHoje = resumoOp?.atendimentosHoje ?? atendimentosHojeLista.length
+  const qtdAtendimentosHoje =
+    resumoOp?.atendimentosHoje !== null && resumoOp?.atendimentosHoje !== undefined
+      ? resumoOp.atendimentosHoje
+      : atendimentosHojeLista.length
 
   const rebaDashboard = useMemo(() => {
     if (kaizensLista !== null) {
@@ -591,7 +602,7 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* Rodapé compacto do Hero: Atendimentos hoje + Razão QA/ACD */}
+          {/* Rodapé compacto do Hero: Atendimentos hoje (apenas SAUDE) + Razão QA/ACD */}
           <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5 text-xs">
             {carregando || (!dados && !erro) ? (
               <>
@@ -600,7 +611,7 @@ export default function Dashboard() {
               </>
             ) : (
               <>
-                {podeVerSaude ? (
+                {mostrarAgenda && (
                   <Link
                     to="/saude?aba=CONSULTAS&status=SCHEDULED"
                     onClick={(e) => e.stopPropagation()}
@@ -610,12 +621,6 @@ export default function Dashboard() {
                     <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
                     <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
                   </Link>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white">
-                    <Stethoscope className="h-3.5 w-3.5 text-[#38BDF8]" />
-                    <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>
-                    <span>{pluralizar(qtdAtendimentosHoje, 'atendimento hoje', 'atendimentos hoje', false)}</span>
-                  </span>
                 )}
 
                 <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-medium text-sky-100/85 tabular-nums">
@@ -713,12 +718,12 @@ export default function Dashboard() {
                   {pluralizar(dados.kpisGerais.totalDiasPerdidosAfastamento, 'dia perdido', 'dias perdidos')}
                 </Badge>
                 {dados.kpisGerais.encaminhamentosInss > 0 && (
-                  <Badge tom="perigo">{formatarNumero(dados.kpisGerais.encaminhamentosInss)} INSS</Badge>
+                  <Badge tom="perigo">{`${formatarNumero(dados.kpisGerais.encaminhamentosInss)} INSS`}</Badge>
                 )}
               </div>
             ) : undefined
           }
-          className="lg:col-span-8"
+          className={mostrarAgenda ? 'lg:col-span-8' : 'lg:col-span-12'}
         >
           {dadosTendencia.length === 0 ? (
             <SemDados />
@@ -774,100 +779,88 @@ export default function Dashboard() {
           )}
         </PainelGrafico>
 
-        {/* Direita (lg:col-span-4) — Atendimentos de Hoje (Saúde) */}
-        <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-4">
-          <CardHeader
-            titulo="Atendimentos de Hoje"
-            subtitulo={`Agenda clínica (${formatarDataBr(hojeData)})`}
-            extra={
-              carregandoAtendimentosBadge ? (
-                <Skeleton className="h-5 w-16 rounded-full" />
-              ) : (
-                <Badge tom={qtdAtendimentosHoje > 0 ? 'info' : 'neutro'}>
-                  <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>&nbsp;hoje
-                </Badge>
-              )
-            }
-          />
+        {/* Direita (lg:col-span-4) — Atendimentos de Hoje (exibido apenas para Saúde) */}
+        {mostrarAgenda && (
+          <Card className="flex h-full min-w-0 flex-col p-[22px] lg:col-span-4">
+            <CardHeader
+              titulo="Atendimentos de Hoje"
+              subtitulo={`Agenda clínica (${formatarDataBr(hojeData)})`}
+              extra={
+                carregandoAtendimentosBadge ? (
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                ) : (
+                  <Badge tom={qtdAtendimentosHoje > 0 ? 'info' : 'neutro'}>
+                    <span className="font-mono tabular-nums">{formatarNumero(qtdAtendimentosHoje)}</span>&nbsp;hoje
+                  </Badge>
+                )
+              }
+            />
 
-          {carregandoConsultas ? (
-            <div className="space-y-3">
-              <Skeleton className="h-16 w-full rounded-2xl" />
-              <Skeleton className="h-16 w-full rounded-2xl" />
-            </div>
-          ) : agendaRestrita ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
-              <Stethoscope className="h-8 w-8 text-accent opacity-70" />
-              <p className="font-mono text-2xl font-bold text-main tabular-nums">
-                {formatarNumero(resumoOp?.atendimentosHoje ?? 0)}
-              </p>
-              <p className="text-xs font-medium text-muted">
-                Detalhes da agenda clínica são restritos à equipe de Saúde (LGPD).
-              </p>
-            </div>
-          ) : erroConsultas ? (
-            <div className="rounded-2xl border border-risk/25 bg-risk-bg p-3.5 text-xs text-risk">
-              <p className="font-semibold">{erroConsultas}</p>
-              <button
-                type="button"
-                onClick={() => void carregarAgenda(true)}
-                className="btn-action group mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
-              >
-                <RefreshCw className="h-3 w-3 transition-transform duration-200 group-hover:rotate-45" />
-                Tentar novamente
-              </button>
-            </div>
-          ) : atendimentosHojeLista.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-8 text-center">
-              <Stethoscope className="h-8 w-8 text-muted opacity-45" />
-              <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
-              {podeVerSaude && (
+            {carregandoConsultas ? (
+              <div className="space-y-3">
+                <Skeleton className="h-16 w-full rounded-2xl" />
+                <Skeleton className="h-16 w-full rounded-2xl" />
+              </div>
+            ) : erroConsultas ? (
+              <div className="rounded-2xl border border-risk/25 bg-risk-bg p-3.5 text-xs text-risk">
+                <p className="font-semibold">{erroConsultas}</p>
+                <button
+                  type="button"
+                  onClick={() => void carregarAgenda(true)}
+                  className="btn-action group mt-2 inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold text-main"
+                >
+                  <RefreshCw className="h-3 w-3 transition-transform duration-200 group-hover:rotate-45" />
+                  Tentar novamente
+                </button>
+              </div>
+            ) : atendimentosHojeLista.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-8 text-center">
+                <Stethoscope className="h-8 w-8 text-muted opacity-45" />
+                <p className="text-sm font-medium text-muted">Nenhum atendimento agendado para hoje</p>
                 <Link
                   to="/saude"
                   className="btn-action inline-flex items-center gap-1.5 rounded-full border border-line bg-subcard px-4 py-1.5 text-xs font-semibold text-main hover:border-line-strong"
                 >
                   Ir para Saúde Ocupacional
                 </Link>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-1 flex-col justify-between gap-3">
-              <ul className="max-h-[230px] space-y-2.5 overflow-y-auto pr-1">
-                {atendimentosHojeLista.map((consulta) => {
-                  const horario = (consulta.agendadaPara ?? '').slice(11, 16) || '—'
-                  const vencida = isConsultaVencida(consulta)
-                  return (
-                    <li
-                      key={consulta.id}
-                      className="rounded-2xl border border-line bg-subcard p-3 transition-colors hover:border-line-strong"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-card px-2 py-0.5 font-mono text-xs font-bold text-main tabular-nums">
-                              <Clock className="h-3 w-3 text-accent" />
-                              {horario}
-                            </span>
-                            <p className="truncate text-sm font-bold text-main">
-                              {consulta.nomeColaborador ?? 'Colaborador'}
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col justify-between gap-3">
+                <ul className="max-h-[230px] space-y-2.5 overflow-y-auto pr-1">
+                  {atendimentosHojeLista.map((consulta) => {
+                    const horario = (consulta.agendadaPara ?? '').slice(11, 16) || '—'
+                    const vencida = isConsultaVencida(consulta)
+                    return (
+                      <li
+                        key={consulta.id}
+                        className="rounded-2xl border border-line bg-subcard p-3 transition-colors hover:border-line-strong"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-card px-2 py-0.5 font-mono text-xs font-bold text-main tabular-nums">
+                                <Clock className="h-3 w-3 text-accent" />
+                                {horario}
+                              </span>
+                              <p className="truncate text-sm font-bold text-main">
+                                {consulta.nomeColaborador ?? 'Colaborador'}
+                              </p>
+                            </div>
+                            <p className="mt-1 truncate text-xs text-body">
+                              {TIPO_CONSULTA_LABEL[consulta.tipoConsulta] ?? consulta.tipoConsulta}
+                              {consulta.nomeMedico ? ` · ${consulta.nomeMedico}` : ''}
                             </p>
                           </div>
-                          <p className="mt-1 truncate text-xs text-body">
-                            {TIPO_CONSULTA_LABEL[consulta.tipoConsulta] ?? consulta.tipoConsulta}
-                            {consulta.nomeMedico ? ` · ${consulta.nomeMedico}` : ''}
-                          </p>
+
+                          {vencida ? (
+                            <Badge tom="perigo">Vencida</Badge>
+                          ) : (
+                            <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
+                              {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
+                            </Badge>
+                          )}
                         </div>
 
-                        {vencida ? (
-                          <Badge tom="perigo">Vencida</Badge>
-                        ) : (
-                          <Badge tom={STATUS_CONSULTA_TOM[consulta.status] ?? 'neutro'}>
-                            {STATUS_CONSULTA_LABEL[consulta.status] ?? consulta.status}
-                          </Badge>
-                        )}
-                      </div>
-
-                      {podeVerSaude && (
                         <div className="mt-2.5 flex justify-end border-t border-line pt-2">
                           <Link
                             to={`/saude/prontuario/${consulta.colaboradorId}`}
@@ -877,22 +870,20 @@ export default function Dashboard() {
                             Prontuário
                           </Link>
                         </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
+                      </li>
+                    )
+                  })}
+                </ul>
 
-              {podeVerSaude && (
                 <div className="border-t border-line pt-2.5 text-right">
                   <Link to="/saude" className="text-xs font-semibold text-accent hover:underline">
                     Ver agenda completa →
                   </Link>
                 </div>
-              )}
-            </div>
-          )}
-        </Card>
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       {/* ==================== FAIXA 3: GRÁFICOS OPERACIONAIS (7 / 5) ==================== */}

@@ -482,9 +482,9 @@ export default function Acidentes() {
             <Skeleton className="h-4 w-48" />
           ) : (
             <span className="tabular-nums">
-              Exibindo <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong> de{' '}
-              <strong className="font-semibold text-main">{formatarNumero(acidentes.length)}</strong>{' '}
-              {pluralizar(acidentes.length, 'ocorrência', 'ocorrências', false)}
+              Exibindo <strong className="font-semibold text-main">{formatarNumero(itensPagina.length)}</strong> de{' '}
+              <strong className="font-semibold text-main">{formatarNumero(filtrados.length)}</strong>{' '}
+              {pluralizar(filtrados.length, 'ocorrência', 'ocorrências', false)}
             </span>
           )}
           {temFiltroAtivo && !carregando && (

@@ -420,7 +420,7 @@ export interface AcidentePorTempoCasa {
 export interface ResumoOperacionalDashboard {
   diasSemAcidenteComAfastamento: number | null
   ultimoAcidenteComAfastamento: string | null
-  atendimentosHoje: number
+  atendimentosHoje: number | null
   razaoQuaseAcidentePorAcidente: number
   pontosRiscoErgonomicoReduzidos: number
 }

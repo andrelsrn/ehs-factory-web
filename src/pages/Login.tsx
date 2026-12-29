@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { motion } from 'framer-motion'
 import {
@@ -27,6 +27,8 @@ export default function Login() {
   const { user, isAuthenticated, loading, login } = useAuth()
   const { tema, definirTema } = useTheme()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const sessaoExpirada = searchParams.get('expirada') === '1'
 
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -177,6 +179,16 @@ export default function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
+            {sessaoExpirada && !erro && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-warn-bg px-4 py-3 text-sm font-medium text-warn"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Sua sessão expirou. Faça login novamente para continuar.</span>
+              </div>
+            )}
+
             {erro && (
               <div
                 role="alert"

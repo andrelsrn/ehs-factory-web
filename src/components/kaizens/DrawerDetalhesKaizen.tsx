@@ -42,6 +42,7 @@ export function DrawerDetalhesKaizen({ kaizen, onFechar, onAvaliar }: DrawerDeta
 
   const temErgonomia =
     kaizen !== null &&
+    kaizen.categoria === 'ERGONOMICS' &&
     (kaizen.pontuacaoErgonomicaAntes !== null || kaizen.pontuacaoErgonomicaDepois !== null)
 
   const reba = kaizen

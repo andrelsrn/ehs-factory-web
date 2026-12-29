@@ -47,8 +47,9 @@ export function ModalAvaliarKaizen({ kaizen, onFechar, onSucesso }: ModalAvaliar
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [kaizen, enviando, onFechar])
 
+  const isErgonomia = kaizen?.categoria === 'ERGONOMICS'
   const previaReba = (() => {
-    if (!kaizen || kaizen.pontuacaoErgonomicaAntes === null) return null
+    if (!kaizen || !isErgonomia || kaizen.pontuacaoErgonomicaAntes === null) return null
     const dep = pontuacaoDepois.trim() !== '' ? Number(pontuacaoDepois.trim()) : NaN
     if (!Number.isInteger(dep) || dep < 1 || dep > 15) return null
     return calcularReducaoReba(kaizen.pontuacaoErgonomicaAntes, dep)
@@ -157,24 +158,26 @@ export function ModalAvaliarKaizen({ kaizen, onFechar, onSucesso }: ModalAvaliar
                   Autor: <strong className="text-body">{kaizen.nomeAutor}</strong> · Setor:{' '}
                   <strong className="text-body">{kaizen.nomeSetor}</strong>
                 </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                  <span className="text-muted">Pontuação REBA Antes:</span>
-                  <span className="font-bold text-main">
-                    {kaizen.pontuacaoErgonomicaAntes !== null
-                      ? `${formatarNumero(kaizen.pontuacaoErgonomicaAntes)} pts`
-                      : 'Não informada'}
-                  </span>
-                  {previaReba && previaReba.reducao !== null && (
-                    <Badge tom={previaReba.piora ? 'perigo' : previaReba.melhora ? 'sucesso' : 'neutro'}>
-                      {previaReba.piora ? (
-                        <TrendingUp className="mr-1 h-3 w-3" />
-                      ) : previaReba.melhora ? (
-                        <TrendingDown className="mr-1 h-3 w-3" />
-                      ) : null}
-                      {previaReba.deltaRotulo} REBA{previaReba.piora ? ' · Piora' : ''}
-                    </Badge>
-                  )}
-                </div>
+                {isErgonomia && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                    <span className="text-muted">Pontuação REBA Antes:</span>
+                    <span className="font-bold text-main">
+                      {kaizen.pontuacaoErgonomicaAntes !== null
+                        ? `${formatarNumero(kaizen.pontuacaoErgonomicaAntes)} pts`
+                        : 'Não informada'}
+                    </span>
+                    {previaReba && previaReba.reducao !== null && (
+                      <Badge tom={previaReba.piora ? 'perigo' : previaReba.melhora ? 'sucesso' : 'neutro'}>
+                        {previaReba.piora ? (
+                          <TrendingUp className="mr-1 h-3 w-3" />
+                        ) : previaReba.melhora ? (
+                          <TrendingDown className="mr-1 h-3 w-3" />
+                        ) : null}
+                        {previaReba.deltaRotulo} REBA{previaReba.piora ? ' · Piora' : ''}
+                      </Badge>
+                    )}
+                  </div>
+                )}
               </div>
 
               {erroGeral && (
@@ -203,35 +206,37 @@ export function ModalAvaliarKaizen({ kaizen, onFechar, onSucesso }: ModalAvaliar
                   </select>
                 </label>
 
-                <label className="block">
-                  <span className="text-xs font-medium uppercase tracking-wide text-muted">
-                    Pontuação Ergonômica Depois (1–15, opcional)
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={15}
-                    step={1}
-                    value={pontuacaoDepois}
-                    onChange={(e) => {
-                      setPontuacaoDepois(e.target.value)
-                      if (errosCampo.pontuacaoErgonomicaDepois) {
-                        setErrosCampo((prev) => {
-                          const copia = { ...prev }
-                          delete copia.pontuacaoErgonomicaDepois
-                          return copia
-                        })
-                      }
-                    }}
-                    placeholder="Ex.: 4 (escala REBA após melhoria)"
-                    className={`${classeInput('pontuacaoErgonomicaDepois')} tabular-nums`}
-                  />
-                  {errosCampo.pontuacaoErgonomicaDepois && (
-                    <span className="mt-1 block text-xs font-medium text-risk">
-                      {errosCampo.pontuacaoErgonomicaDepois}
+                {isErgonomia && (
+                  <label className="block">
+                    <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                      Pontuação Ergonômica Depois (1–15, opcional)
                     </span>
-                  )}
-                </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={15}
+                      step={1}
+                      value={pontuacaoDepois}
+                      onChange={(e) => {
+                        setPontuacaoDepois(e.target.value)
+                        if (errosCampo.pontuacaoErgonomicaDepois) {
+                          setErrosCampo((prev) => {
+                            const copia = { ...prev }
+                            delete copia.pontuacaoErgonomicaDepois
+                            return copia
+                          })
+                        }
+                      }}
+                      placeholder="Ex.: 4 (escala REBA após melhoria)"
+                      className={`${classeInput('pontuacaoErgonomicaDepois')} tabular-nums`}
+                    />
+                    {errosCampo.pontuacaoErgonomicaDepois && (
+                      <span className="mt-1 block text-xs font-medium text-risk">
+                        {errosCampo.pontuacaoErgonomicaDepois}
+                      </span>
+                    )}
+                  </label>
+                )}
 
                 <label className="block">
                   <span className="text-xs font-medium uppercase tracking-wide text-muted">
