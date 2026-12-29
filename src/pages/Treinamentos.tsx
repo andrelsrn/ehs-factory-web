@@ -38,7 +38,7 @@ import type {
   Page,
   TreinamentoCatalogo,
 } from '../services/api'
-import { obterIniciais } from '../contexts/auth'
+import { obterIniciais, useAuth } from '../contexts/auth'
 import { formatarDataBr, hojeIso } from '../utils/colaboradores'
 import { formatarNumero } from '../utils/format'
 import {
@@ -62,6 +62,8 @@ const TAMANHO_PAGINA_CATALOGO = 10
 
 export default function Treinamentos() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { user } = useAuth()
+  const isSupervisor = user?.papel === 'SUPERVISOR'
 
   const colaboradorUrl = searchParams.get('colaboradorId') ?? ''
   const [abaAtiva, setAbaAtiva] = useState<AbaTreinamentos>(() => {
@@ -357,7 +359,11 @@ export default function Treinamentos() {
                   <option value="">
                     {carregandoColab
                       ? 'Carregando colaboradores...'
-                      : 'Selecione um colaborador para ver a carteirinha...'}
+                      : !erroColab && colaboradores.length === 0
+                        ? isSupervisor
+                          ? 'Nenhum colaborador encontrado no seu setor'
+                          : 'Nenhum colaborador cadastrado'
+                        : 'Selecione um colaborador para ver a carteirinha...'}
                   </option>
                   {colaboradores.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -391,13 +397,30 @@ export default function Treinamentos() {
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-subcard text-accent">
                 <IdCard className="h-7 w-7" />
               </div>
-              <div>
-                <h2 className="text-base font-bold text-main">Selecione um colaborador</h2>
-                <p className="mt-1 max-w-md text-sm text-muted">
-                  Escolha um colaborador acima para emitir a carteirinha digital de NRs com QR Code,
-                  status de validade e histórico de capacitações.
-                </p>
-              </div>
+              {!carregandoColab && !erroColab && colaboradores.length === 0 ? (
+                <div>
+                  <h2 className="text-base font-bold text-main">
+                    {isSupervisor
+                      ? 'Nenhum colaborador encontrado no seu setor'
+                      : 'Nenhum colaborador cadastrado'}
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm text-muted">
+                    {isSupervisor
+                      ? user?.nomeSetor
+                        ? `Ainda não há colaboradores vinculados à área ${user.nomeSetor} para exibir a carteirinha digital.`
+                        : 'Ainda não há colaboradores vinculados ao seu setor para exibir a carteirinha digital.'
+                      : 'Cadastre colaboradores no módulo de RH para emitir a carteirinha digital de NRs.'}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <h2 className="text-base font-bold text-main">Selecione um colaborador</h2>
+                  <p className="mt-1 max-w-md text-sm text-muted">
+                    Escolha um colaborador acima para emitir a carteirinha digital de NRs com QR Code,
+                    status de validade e histórico de capacitações.
+                  </p>
+                </div>
+              )}
             </Card>
           )}
 

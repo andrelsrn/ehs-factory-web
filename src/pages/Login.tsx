@@ -16,12 +16,57 @@ import {
   ShieldCheck,
   Sun,
   Triangle,
+  Users,
 } from 'lucide-react'
 import { rotaInicialPorPapel, useAuth } from '../contexts/auth'
 import { getErrorMessage } from '../services/api'
-import type { ProblemDetail } from '../types/api'
+import type { PapelUsuario, ProblemDetail } from '../types/api'
 import { useTheme } from '../theme/theme'
 import { OrbisMark } from '../components/ui/OrbisLogo'
+
+interface ContaDemo {
+  papel: PapelUsuario
+  titulo: string
+  email: string
+  senha: string
+  descricao: string
+  icon: typeof ShieldCheck
+  corIcone: string
+  corBordaHover: string
+}
+
+const CONTAS_DEMO: ReadonlyArray<ContaDemo> = [
+  {
+    papel: 'SEGURANCA',
+    titulo: 'Segurança',
+    email: 'admin@orbis.com',
+    senha: 'Orbis@2026',
+    descricao: 'SST, EPIs, Acidentes, Kaizens e Pirâmide de Bird (sem CID/prontuário).',
+    icon: ShieldCheck,
+    corIcone: 'bg-mint text-mint-text',
+    corBordaHover: 'hover:border-emerald-500/45',
+  },
+  {
+    papel: 'SAUDE',
+    titulo: 'Saúde',
+    email: 'saude@orbis.com',
+    senha: 'Orbis@2026',
+    descricao: 'Saúde Ocupacional, ASOs, Prontuário Digital e CID-10.',
+    icon: HeartPulse,
+    corIcone: 'bg-sky-500/10 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+    corBordaHover: 'hover:border-sky-500/45',
+  },
+  {
+    papel: 'SUPERVISOR',
+    titulo: 'Supervisor',
+    email: 'supervisor@orbis.com',
+    senha: 'Orbis@2026',
+    descricao: 'Visão do próprio setor, observações, acidentes e Carteirinha de NRs.',
+    icon: Users,
+    corIcone: 'bg-warn-bg text-warn',
+    corBordaHover: 'hover:border-amber-500/45',
+  },
+]
 
 export default function Login() {
   const { user, isAuthenticated, loading, login } = useAuth()
@@ -34,23 +79,16 @@ export default function Login() {
   const [senha, setSenha] = useState('')
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [demoCarregando, setDemoCarregando] = useState<PapelUsuario | null>(null)
 
   if (isAuthenticated && user) {
     return <Navigate to={rotaInicialPorPapel(user.papel)} replace />
   }
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const executarLogin = async (emailAlvo: string, senhaAlvo: string) => {
     setErro(null)
-
-    const emailLimpo = email.trim()
-    if (!emailLimpo || !senha) {
-      setErro('Informe seu e-mail e senha para entrar.')
-      return
-    }
-
     try {
-      const res = await login(emailLimpo, senha)
+      const res = await login(emailAlvo, senhaAlvo)
       navigate(rotaInicialPorPapel(res.papel), { replace: true })
     } catch (err) {
       if (isAxiosError<ProblemDetail>(err) && err.response?.status === 401) {
@@ -58,6 +96,30 @@ export default function Login() {
       } else {
         setErro(getErrorMessage(err))
       }
+    }
+  }
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+
+    const emailLimpo = email.trim()
+    if (!emailLimpo || !senha) {
+      setErro('Informe seu e-mail e senha para entrar.')
+      return
+    }
+
+    setDemoCarregando(null)
+    await executarLogin(emailLimpo, senha)
+  }
+
+  const handleLoginDemo = async (conta: ContaDemo) => {
+    setEmail(conta.email)
+    setSenha(conta.senha)
+    setDemoCarregando(conta.papel)
+    try {
+      await executarLogin(conta.email, conta.senha)
+    } finally {
+      setDemoCarregando(null)
     }
   }
 
@@ -259,7 +321,7 @@ export default function Login() {
               disabled={loading}
               className="btn-action mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-anchor px-5 py-3 text-sm font-bold text-anchor-text hover:opacity-95 disabled:opacity-70"
             >
-              {loading ? (
+              {loading && !demoCarregando ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>Entrando...</span>
@@ -270,7 +332,51 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-line pt-5 text-center">
+          {/* Acesso rápido de demonstração */}
+          <section aria-label="Acesso rápido de demonstração" className="mt-6 border-t border-line pt-5">
+            <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">
+              Acesso rápido de demonstração
+            </p>
+            <div className="mt-3 space-y-2.5">
+              {CONTAS_DEMO.map((conta) => {
+                const Icone = conta.icon
+                const carregandoEste = loading && demoCarregando === conta.papel
+                return (
+                  <button
+                    key={conta.papel}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void handleLoginDemo(conta)}
+                    className={`group flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-line bg-subcard p-3 text-left transition-all duration-150 ease-out hover:-translate-y-0.5 hover:bg-card hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:translate-y-0 disabled:hover:shadow-none disabled:active:scale-100 ${conta.corBordaHover}`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${conta.corIcone}`}
+                    >
+                      {carregandoEste ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Icone className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-main">{conta.titulo}</span>
+                        <span className="text-[11px] font-semibold text-accent">
+                          {carregandoEste ? 'Entrando...' : 'Entrar →'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-body">{conta.descricao}</p>
+                      <p className="mt-1 font-mono text-[10.5px] text-muted tabular-nums">
+                        {conta.email} / {conta.senha}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <div className="mt-5 border-t border-line pt-4 text-center">
             <Link
               to="/reportar"
               className="group inline-flex items-center gap-2 text-xs font-semibold text-body transition-colors hover:text-main"
