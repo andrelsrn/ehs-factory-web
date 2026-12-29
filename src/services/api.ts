@@ -53,28 +53,53 @@ export const ORBIS_TOKEN_KEY = 'orbis_token'
 export const ORBIS_USER_KEY = 'orbis_user'
 export const ORBIS_UNAUTHORIZED_EVENT = 'orbis:unauthorized'
 
-export function limparSessaoLocal(): void {
-  localStorage.removeItem(ORBIS_TOKEN_KEY)
-  localStorage.removeItem(ORBIS_USER_KEY)
-  localStorage.removeItem('token')
-  invalidarCache()
-}
-
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1',
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
 })
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(ORBIS_TOKEN_KEY)
+/** Sincroniza o token no header padrão do Axios e no localStorage imediatamente (evita race condition). */
+export function definirTokenSessao(token: string | null): void {
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+    localStorage.setItem(ORBIS_TOKEN_KEY, token)
+    api.defaults.headers.common.Authorization = `Bearer ${token}`
+  } else {
+    localStorage.removeItem(ORBIS_TOKEN_KEY)
+    delete api.defaults.headers.common.Authorization
+  }
+}
+
+export function limparSessaoLocal(): void {
+  definirTokenSessao(null)
+  localStorage.removeItem(ORBIS_USER_KEY)
+  localStorage.removeItem('token')
+  invalidarCache()
+}
+
+// Restaura o header padrão imediatamente ao carregar o módulo (se já houver sessão salva)
+const tokenInicialModulo = localStorage.getItem(ORBIS_TOKEN_KEY)
+if (tokenInicialModulo) {
+  api.defaults.headers.common.Authorization = `Bearer ${tokenInicialModulo}`
+}
+
+let redirecionandoParaLogin = false
+
+api.interceptors.request.use((config) => {
+  const url = config.url ?? ''
+  // Nunca envia um token antigo/inválido na própria chamada de login
+  if (!url.includes('/auth/login')) {
+    const token = localStorage.getItem(ORBIS_TOKEN_KEY)
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+  } else if (config.headers && 'Authorization' in config.headers) {
+    delete config.headers.Authorization
   }
   return config
 })
 
-/** Decodifica o campo `exp` de um JWT sem dependências externas; retorna `true` se já expirou. */
+/** Decodifica o campo `exp` de um JWT sem dependências externas; retorna `true` apenas se expirado de forma comprovada. */
 export function tokenJwtExpirado(token: string | null): boolean {
   if (!token) return true
   try {
@@ -86,20 +111,18 @@ export function tokenJwtExpirado(token: string | null): boolean {
     if (typeof payload.exp !== 'number') return false
     return Date.now() >= payload.exp * 1000
   } catch {
-    return true
+    // Formato não padrão: deixa o backend validar em vez de deslogar no cliente
+    return false
   }
 }
 
-function isErroSessaoInvalida(error: unknown): boolean {
+function isErroSessaoExpirada(error: unknown): boolean {
   if (!isAxiosError<ProblemDetail>(error)) return false
   const status = error.response?.status
   if (status === 401) return true
   if (status === 403) {
-    const token = localStorage.getItem(ORBIS_TOKEN_KEY)
-    // 403 com token ausente ou JWT expirado no cliente sempre indica sessão inválida
-    if (!token || tokenJwtExpirado(token)) return true
-    const texto = `${error.response?.data?.detail ?? ''} ${error.response?.data?.title ?? ''} ${error.message ?? ''}`
-    return /token|expir|inv[aá]lid|jwt|sess[aã]o|autentica/i.test(texto)
+    const texto = `${error.response?.data?.detail ?? ''} ${error.response?.data?.title ?? ''}`
+    return /jwt\s*(expir|inv[aá]lid)|token\s*(expir|inv[aá]lid)/i.test(texto)
   }
   return false
 }
@@ -107,16 +130,18 @@ function isErroSessaoInvalida(error: unknown): boolean {
 api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    if (isAxiosError(error) && isErroSessaoInvalida(error)) {
+    if (isAxiosError(error) && isErroSessaoExpirada(error)) {
       const url = error.config?.url ?? ''
       const isLoginRequest = url.includes('/auth/login')
-      if (!isLoginRequest) {
-        const path = window.location.pathname
-        if (path !== '/login' && !path.startsWith('/reportar')) {
-          limparSessaoLocal()
-          window.dispatchEvent(new Event(ORBIS_UNAUTHORIZED_EVENT))
-          window.location.assign('/login?expirada=1')
-        }
+      const tinhaToken = Boolean(localStorage.getItem(ORBIS_TOKEN_KEY))
+      const path = window.location.pathname
+      const emRotaPublica = path === '/login' || path.startsWith('/reportar')
+
+      if (!isLoginRequest && tinhaToken && !emRotaPublica && !redirecionandoParaLogin) {
+        redirecionandoParaLogin = true
+        limparSessaoLocal()
+        window.dispatchEvent(new Event(ORBIS_UNAUTHORIZED_EVENT))
+        window.location.assign('/login?expirada=1')
       }
     }
     return Promise.reject(error)
@@ -126,6 +151,10 @@ api.interceptors.response.use(
 // ---------- Autenticação ----------
 export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
   const { data } = await api.post<LoginResponse>('/auth/login', payload)
+  redirecionandoParaLogin = false
+  if (data?.token) {
+    definirTokenSessao(data.token)
+  }
   return data
 }
 

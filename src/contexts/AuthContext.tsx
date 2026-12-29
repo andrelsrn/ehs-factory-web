@@ -4,7 +4,7 @@ import {
   ORBIS_TOKEN_KEY,
   ORBIS_UNAUTHORIZED_EVENT,
   ORBIS_USER_KEY,
-  invalidarCache,
+  definirTokenSessao,
   limparSessaoLocal,
   loginApi,
   tokenJwtExpirado,
@@ -28,13 +28,19 @@ function lerSessaoInicial(): { token: string | null; user: UsuarioAutenticado | 
       return { token: null, user: null }
     }
 
-    const candidato = parsed as Partial<UsuarioAutenticado>
+    const candidato = parsed as Partial<Omit<UsuarioAutenticado, 'id'>> & { id?: unknown }
+    const idNormalizado =
+      typeof candidato.id === 'string'
+        ? candidato.id
+        : typeof candidato.id === 'number'
+          ? String(candidato.id)
+          : null
     const papelValido =
       typeof candidato.papel === 'string' &&
       PAPEIS_VALIDOS.includes(candidato.papel as PapelUsuario)
 
     if (
-      typeof candidato.id !== 'string' ||
+      !idNormalizado ||
       typeof candidato.nomeCompleto !== 'string' ||
       typeof candidato.email !== 'string' ||
       !papelValido
@@ -46,11 +52,16 @@ function lerSessaoInicial(): { token: string | null; user: UsuarioAutenticado | 
     return {
       token: tokenSalvo,
       user: {
-        id: candidato.id,
+        id: idNormalizado,
         nomeCompleto: candidato.nomeCompleto,
         email: candidato.email,
         papel: candidato.papel as PapelUsuario,
-        setorId: typeof candidato.setorId === 'string' ? candidato.setorId : null,
+        setorId:
+          typeof candidato.setorId === 'string'
+            ? candidato.setorId
+            : typeof candidato.setorId === 'number'
+              ? String(candidato.setorId)
+              : null,
         nomeSetor: typeof candidato.nomeSetor === 'string' ? candidato.nomeSetor : null,
       },
     }
@@ -91,17 +102,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, senha: string): Promise<LoginResponse> => {
     setLoading(true)
     try {
-      invalidarCache()
+      limparSessaoLocal()
       const res = await loginApi({ email, senha })
+
       const usuario: UsuarioAutenticado = {
-        id: res.id,
+        id: res.id !== undefined && res.id !== null ? String(res.id) : '',
         nomeCompleto: res.nomeCompleto,
         email: res.email,
         papel: res.papel,
-        setorId: res.setorId ?? null,
+        setorId: res.setorId !== undefined && res.setorId !== null ? String(res.setorId) : null,
         nomeSetor: res.nomeSetor ?? null,
       }
-      localStorage.setItem(ORBIS_TOKEN_KEY, res.token)
+
+      definirTokenSessao(res.token)
       localStorage.setItem(ORBIS_USER_KEY, JSON.stringify(usuario))
       setToken(res.token)
       setUser(usuario)
