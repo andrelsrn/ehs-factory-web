@@ -59,7 +59,8 @@ export function podeAcessarRota(papel: PapelUsuario | undefined, destino: string
   if (
     pathname === '/acidentes' ||
     pathname === '/seguranca/piramide' ||
-    pathname === '/observacoes'
+    pathname === '/observacoes' ||
+    pathname === '/treinamentos'
   ) {
     return papel === 'SEGURANCA' || papel === 'SUPERVISOR'
   }

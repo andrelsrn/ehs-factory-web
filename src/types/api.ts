@@ -517,3 +517,50 @@ export interface PiramideBirdResponse {
   comportamentosInseguros: number
   totalBaseDesvios: number
 }
+
+// ---------- Treinamentos & Carteirinha Digital (NRs) ----------
+export type StatusTreinamento = 'VALID' | 'EXPIRING' | 'EXPIRED'
+
+export interface TreinamentoCatalogo {
+  id: string
+  nome: string
+  codigoNr: string
+  validadeMeses: number
+  cargaHorariaHoras: number
+}
+
+export interface TreinamentoCatalogoRequest {
+  nome: string
+  codigoNr: string
+  validadeMeses: number
+  cargaHorariaHoras: number
+}
+
+export interface TreinamentoRealizadoRequest {
+  colaboradorId: string
+  treinamentoId: string
+  dataRealizacao: string
+  nomeInstrutor?: string
+  urlCertificado?: string
+}
+
+export interface TreinamentoCarteirinhaItem {
+  id: string
+  codigoNr: string
+  nomeTreinamento: string
+  cargaHorariaHoras: number
+  dataRealizacao: string
+  dataVencimento: string
+  nomeInstrutor: string | null
+  urlCertificado: string | null
+  status: StatusTreinamento
+}
+
+export interface CarteirinhaTreinamento {
+  colaboradorId: string
+  nomeCompleto: string
+  matricula: string | null
+  cargo: string
+  nomeSetor: string
+  treinamentos: TreinamentoCarteirinhaItem[]
+}

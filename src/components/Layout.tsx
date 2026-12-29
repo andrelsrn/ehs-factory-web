@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
   ChevronRight,
+  GraduationCap,
   HardHat,
   HeartPulse,
   LayoutDashboard,
@@ -34,6 +35,7 @@ const itens: ItemMenu[] = [
   { to: '/colaboradores', label: 'Colaboradores', icon: Users, roles: ['SEGURANCA', 'SAUDE'] },
   { to: '/epis', label: 'Controle de EPIs', icon: HardHat, roles: ['SEGURANCA'] },
   { to: '/acidentes', label: 'Acidentes', icon: AlertTriangle, roles: ['SEGURANCA', 'SUPERVISOR'] },
+  { to: '/treinamentos', label: 'Treinamentos', icon: GraduationCap, roles: ['SEGURANCA', 'SUPERVISOR'] },
   { to: '/seguranca/piramide', label: 'Pirâmide de Bird', icon: Triangle, roles: ['SEGURANCA', 'SUPERVISOR'] },
   { to: '/kaizens', label: 'Kaizens', icon: Lightbulb, roles: ['SEGURANCA'] },
   { to: '/saude', label: 'Saúde Ocupacional', icon: HeartPulse, roles: ['SAUDE'] },

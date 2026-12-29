@@ -11,6 +11,7 @@ import PiramideBird from './pages/PiramideBird'
 import ProntuarioDigital from './pages/ProntuarioDigital'
 import ReportarObservacao from './pages/ReportarObservacao'
 import SaudeOcupacional from './pages/SaudeOcupacional'
+import Treinamentos from './pages/Treinamentos'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="acidentes" element={<Acidentes />} />
               <Route path="seguranca/piramide" element={<PiramideBird />} />
               <Route path="observacoes" element={<PiramideBird />} />
+              <Route path="treinamentos" element={<Treinamentos />} />
             </Route>
 
             {/* Exclusivo Saúde */}

@@ -77,3 +77,10 @@ Sempre respeite os nomes exatos dos campos e enums abaixo ao integrar telas com 
 - Enums:
   - `TipoObservacao`: `UNSAFE_CONDITION` | `UNSAFE_ACT`
   - `StatusObservacao`: `OPEN` | `IN_ACTION` | `RESOLVED` | `DISMISSED`
+
+## 8. Treinamentos & Carteirinha Digital (`/treinamentos`)
+- `GET /treinamentos/catalogo` -> `Array<{ id, nome, codigoNr, validadeMeses, cargaHorariaHoras }>`
+- `POST /treinamentos/catalogo` -> `{ nome, codigoNr, validadeMeses, cargaHorariaHoras }`
+- `POST /treinamentos/realizados` -> `{ colaboradorId, treinamentoId, dataRealizacao (YYYY-MM-DD), nomeInstrutor?, urlCertificado? }`
+- `GET /treinamentos/carteirinha/{colaboradorId}` -> `{ colaboradorId, nomeCompleto, matricula, cargo, nomeSetor, treinamentos: Array<{ id, codigoNr, nomeTreinamento, cargaHorariaHoras, dataRealizacao, dataVencimento, nomeInstrutor, urlCertificado, status }> }`
+- Enum `StatusTreinamento`: `VALID` | `EXPIRING` | `EXPIRED`

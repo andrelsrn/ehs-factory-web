@@ -40,6 +40,10 @@ import type {
   ProntuarioFiltroParams,
   Setor,
   TratarObservacaoRequest,
+  CarteirinhaTreinamento,
+  TreinamentoCatalogo,
+  TreinamentoCatalogoRequest,
+  TreinamentoRealizadoRequest,
 } from '../types/api'
 
 export * from '../types/api'
@@ -133,6 +137,8 @@ export const cacheKeyObservacoes = () => 'observacoes'
 export const cacheKeyEquipeMedica = () => 'saude:equipe'
 export const cacheKeyConsultas = () => 'saude:consultas'
 export const cacheKeyAfastamentos = () => 'saude:afastamentos'
+export const cacheKeyTreinamentosCatalogo = () => 'treinamentos:catalogo'
+export const cacheKeyCarteirinha = (colaboradorId: string) => `treinamentos:carteirinha:${colaboradorId}`
 
 // ---------- Dashboard ----------
 export async function getDashboard(
@@ -425,4 +431,48 @@ export async function adicionarEntradaProntuario(
 ): Promise<EntradaProntuario> {
   const { data } = await api.post<EntradaProntuario>(`/saude/prontuarios/${colaboradorId}/entradas`, payload)
   return data
+}
+
+// ---------- Treinamentos & Carteirinha Digital (NRs) ----------
+export async function getTreinamentosCatalogo(forcar = false): Promise<TreinamentoCatalogo[]> {
+  return fetchComCache(
+    cacheKeyTreinamentosCatalogo(),
+    async () => {
+      const { data } = await api.get<TreinamentoCatalogo[]>('/treinamentos/catalogo')
+      return data
+    },
+    { forcar }
+  )
+}
+
+export async function criarTreinamentoCatalogo(
+  payload: TreinamentoCatalogoRequest
+): Promise<TreinamentoCatalogo> {
+  const { data } = await api.post<TreinamentoCatalogo>('/treinamentos/catalogo', payload)
+  invalidarCache('treinamentos:catalogo')
+  return data
+}
+
+export async function registrarTreinamentoRealizado(
+  payload: TreinamentoRealizadoRequest
+): Promise<unknown> {
+  const { data } = await api.post('/treinamentos/realizados', payload)
+  invalidarCache(`treinamentos:carteirinha:${payload.colaboradorId}`)
+  return data
+}
+
+export async function getCarteirinhaTreinamento(
+  colaboradorId: string,
+  forcar = false
+): Promise<CarteirinhaTreinamento> {
+  return fetchComCache(
+    cacheKeyCarteirinha(colaboradorId),
+    async () => {
+      const { data } = await api.get<CarteirinhaTreinamento>(
+        `/treinamentos/carteirinha/${colaboradorId}`
+      )
+      return data
+    },
+    { forcar }
+  )
 }
